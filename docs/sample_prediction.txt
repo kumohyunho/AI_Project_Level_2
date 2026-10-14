@@ -1,10 +1,10 @@
-N=4: 2 solutions, median 0.000101s
-N=5: 10 solutions, median 0.000381s
-N=6: 4 solutions, median 0.001227s
-N=7: 40 solutions, median 0.005310s
-N=8: 92 solutions, median 0.023044s
-N=9: 352 solutions, median 0.101725s
-N=10: 724 solutions, median 0.450378s
+N=4: 2 solutions, median 0.000153s
+N=5: 10 solutions, median 0.000571s
+N=6: 4 solutions, median 0.002470s
+N=7: 40 solutions, median 0.011809s
+N=8: 92 solutions, median 0.060100s
+N=9: 352 solutions, median 0.290466s
+N=10: 724 solutions, median 1.585976s
 추정값 (실제 탐색 결과 아님):
 {
   "target": 13,
@@ -22,9 +22,9 @@ N=10: 724 solutions, median 0.450378s
     "r2": 0.9568239330675198
   },
   "seconds": {
-    "value": 37.453226902810435,
-    "slope": 1.4764227951787317,
-    "intercept": -15.570403465443212,
-    "r2": 0.9999868188183212
+    "value": 192.5101886099249,
+    "slope": 1.6131972197965159,
+    "intercept": -15.71141477718373,
+    "r2": 0.9998150983187759
   }
 }

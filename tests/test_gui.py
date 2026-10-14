@@ -93,3 +93,38 @@ class GuiTests(unittest.TestCase):
         self.assertFalse(p.preparing)
         self.assertIsNone(p.prepare_id)
         self.assertFalse(p.busy())
+
+    def test_algorithms_on_search_tab(self):
+        a = self.app
+        a.n_var.set('4')
+        a._set_initial_cell(1,0)
+        for mode,count in [('standard',1),('row_skip',1)]:
+            a.algorithm.set(mode)
+            a._algorithm_changed()
+            a.mode.set('fast')
+            a.start()
+            self.pump(lambda:a.session.state=='completed')
+            self.assertEqual(len(a.session.solutions),count)
+            self.assertEqual(a.board.board,(2,0,3,1))
+        self.assertEqual(len(a.play.mode_input['values']),5)
+
+    def test_invalid_n_does_not_damage_initial_board(self):
+        a = self.app
+        a.n_var.set('0')
+        with patch('nqueens.ui.app.messagebox.showerror'):
+            a.start()
+        self.assertEqual(len(a.initial_board),8)
+        a.reset()
+        self.assertEqual(a.board.n,8)
+
+    def test_stop_chooses_current_solution(self):
+        a = self.app
+        a.n_var.set('8')
+        a.start()
+        a._cancel_tick()
+        while len(a.session.solutions)<2:
+            a.session.advance()
+        reference = a.session.solutions[1]
+        a.board.show(8,reference)
+        a.stop()
+        self.assertEqual(a.board.board,reference)

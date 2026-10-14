@@ -7,7 +7,8 @@ from tkinter import ttk, messagebox, filedialog
 from time import perf_counter
 from .board import Board
 from .play import PlayPanel
-from ..core.session import SearchSession
+from ..core.selection import closest_solution, matching_queens
+from ..core.algorithm_modes import algorithm_session
 from ..core.solver import MAX_N
 from ..analysis.experiment import measure, predict
 
@@ -18,6 +19,8 @@ class App(tk.Tk):
         self.geometry('1160x780')
         self.minsize(1000, 780)
         self.configure(background='#f4f6fa')
+        self.last_nonempty_board = None
+        self.initial_board = [-1] * 8
         self.session = None
         self.solution_index = 0
         self.started_at = 0
@@ -36,6 +39,7 @@ class App(tk.Tk):
         self.bind('<F5>', lambda _e: self.play.new_game() if self.tabs.select() == str(self.play) else self.start())
         self.bind('<Escape>', lambda _e: self.play.stop() if self.tabs.select() == str(self.play) else self.stop())
         self._sync()
+        self.n_var.trace_add('write', self._n_changed)
 
     def _style(self):
         style = ttk.Style(self)
@@ -64,7 +68,7 @@ class App(tk.Tk):
         header = ttk.Frame(self, padding=(22, 16))
         header.pack(fill='x')
         ttk.Label(header, text='N-Queens 탐색 실험실', style='Title.TLabel').pack(anchor='w')
-        ttk.Label(header, text='행별 DFS · 충돌 가지치기 · 백트래킹  |  기본 기능 + 확장 5종').pack(anchor='w', pady=(5, 0))
+        ttk.Label(header, text='행별 DFS · 충돌 가지치기 · 백트래킹  |  기본 기능 + 확장 모드').pack(anchor='w', pady=(5, 0))
         self.tabs = ttk.Notebook(self)
         self.tabs.pack(fill='both', expand=True, padx=18, pady=(0, 16))
         self.search_tab = ttk.Frame(self.tabs, padding=12)
@@ -74,11 +78,18 @@ class App(tk.Tk):
         self._search_ui()
         self._experiment_ui()
         self.play = PlayPanel(self.tabs, self)
-        self.tabs.add(self.play, text="  플레이 · 확장 5종  ")
+        self.tabs.add(self.play, text="  플레이 · 확장 모드  ")
 
     def _search_ui(self):
         controls = ttk.Frame(self.search_tab)
         controls.pack(fill='x')
+        self.algorithm = tk.StringVar(value='standard')
+        self.algorithm_buttons = []
+        for label, value in [('기존 알고리즘', 'standard'), ('행 생략 알고리즘', 'row_skip')]:
+            button = ttk.Radiobutton(controls, text=label, variable=self.algorithm,
+                                     value=value, command=self._algorithm_changed)
+            button.pack(side='left', padx=(0, 7))
+            self.algorithm_buttons.append(button)
         ttk.Label(controls, text='보드 N').pack(side='left')
         self.n_var = tk.StringVar(value='8')
         self.n_input = ttk.Spinbox(controls, from_=1, to=MAX_N, width=4, textvariable=self.n_var)
@@ -104,11 +115,13 @@ class App(tk.Tk):
         self.stop_button.pack(side='left', padx=5)
         self.reset_button = ttk.Button(buttons, text='초기화', command=self.reset)
         self.reset_button.pack(side='left')
-        ttk.Label(self.search_tab, text='노랑: 시도   ·   빨강: 충돌   ·   초록: 배치   ·   보라: 백트래킹   |   진행 중 탐색 방식 변경 가능').pack(anchor='w', pady=(0, 5))
+        self.algorithm_help = tk.StringVar(value='기존 알고리즘: 퀸이 있는 행도 남은 칸을 하나씩 확인합니다. 초기 퀸은 고정합니다. (클릭: 배치·삭제 / 같은 행 다른 칸: 이동)')
+        ttk.Label(self.search_tab, textvariable=self.algorithm_help, wraplength=1060).pack(anchor='w', pady=(0, 5))
         body = ttk.Frame(self.search_tab)
         body.pack(fill='both', expand=True)
         self.board = Board(body)
         self.board.pack(side='left', fill='both', expand=True)
+        self.board.bind('<Button-1>', self._board_click)
         side = ttk.Frame(body, width=300, padding=(15, 5))
         side.pack(side='right', fill='y')
         side.pack_propagate(False)
@@ -173,6 +186,49 @@ class App(tk.Tk):
                   '홀수·짝수 변화, 비선형 증가, PC 성능에 따라 오차가 커집니다. R²는 측정 구간의 적합도이며 예측 정확도가 아닙니다.',
                   wraplength=970, foreground='#9b4424').pack(anchor='w', pady=14)
 
+    def _n_changed(self, *_args):
+        if self.busy(): return
+        try: n = int(self.n_var.get())
+        except ValueError: return
+        if not 1 <= n <= MAX_N or n == len(self.initial_board): return
+        self.initial_board = [-1] * n
+        self._clear_search_result()
+
+    def _clear_search_result(self):
+        self._cancel_tick()
+        self.session = None
+        self.last_nonempty_board = None
+        self.board.show(len(self.initial_board), self.initial_board)
+        self.solution_label.set('0 / 0')
+        self.coordinates.set('')
+        self.status.set('대기 · 초기 퀸을 배치하거나 바로 탐색하세요.')
+        self._sync()
+
+    def _algorithm_changed(self):
+        if self.busy(): return
+        self.algorithm_help.set('행 생략 알고리즘: 초기 퀸 또는 탐색 중 놓은 퀸이 있으면 남은 열을 건너뜁니다. (하늘색: 행 건너뛰기)' if self.algorithm.get() == 'row_skip' else
+                                '기존 알고리즘: 퀸이 있는 행도 남은 칸을 하나씩 확인합니다. 초기 퀸은 고정합니다. (클릭: 배치·삭제 / 같은 행 다른 칸: 이동)')
+        self._clear_search_result()
+
+    def _board_click(self, event):
+        if self.busy(): return
+        n = self.board.n
+        size = max(80, min(self.board.winfo_width(), self.board.winfo_height()) - 56)
+        cell = size / n
+        left = (self.board.winfo_width() - size) / 2
+        top = (self.board.winfo_height() - size) / 2
+        row, col = int((event.y-top)//cell), int((event.x-left)//cell)
+        if 0 <= row < n and 0 <= col < n:
+            self._set_initial_cell(row, col)
+
+    def _set_initial_cell(self, row, col):
+        if self.busy(): return
+        if self.session is not None:
+            self.initial_board = list(self.board.board)
+        if not (0 <= row < len(self.initial_board) and 0 <= col < len(self.initial_board)): return
+        self.initial_board[row] = -1 if self.initial_board[row] == col else col
+        self._clear_search_result()
+
     def busy(self):
         return self.session is not None and self.session.state in ('running', 'paused')
 
@@ -183,6 +239,8 @@ class App(tk.Tk):
             widget.configure(state='normal' if yes else 'disabled')
         enable(self.start_button, not busy and not self.experiment_running and not self.play.busy())
         enable(self.n_input, not busy and not self.experiment_running)
+        for button in self.algorithm_buttons:
+            enable(button, not busy)
         enable(self.pause_button, busy)
         self.pause_button.configure(text='재개' if state == 'paused' else '일시정지')
         enable(self.step_button, state == 'paused')
@@ -202,26 +260,32 @@ class App(tk.Tk):
             return
         s = self.session.solver
         elapsed = perf_counter() - self.started_at if self.busy() else self.elapsed_seconds
-        prefix = '전체 해' if self.session.state == 'completed' else '현재까지 찾은 해'
-        self.stats.set(f'{prefix}: {s.count:,}\n배치 검사: {s.attempts:,}\n유효 배치: {s.placements:,}\n백트래킹: {s.backtracks:,}\n누적 계산: {self.session.compute_seconds:.4f}초\n진행 경과: {elapsed:.2f}초\n(경과에는 대기·일시정지 포함)')
+        prefix = ('전체 조건부 해' if any(c >= 0 for c in self.initial_board) else '전체 해') if self.session.state == 'completed' else '현재까지 찾은 해'
+        extra = f'생략한 칸: {s.skipped_cells:,}' if hasattr(s, 'skipped_cells') else f'퀸이 있는 행의 칸 확인: {s.occupied_checks:,}'
+        self.stats.set(f'{extra}\n{prefix}: {s.count:,}\n배치 검사: {s.attempts:,}\n유효 배치: {s.placements:,}\n백트래킹: {s.backtracks:,}\n누적 계산: {self.session.compute_seconds:.4f}초\n진행 경과: {elapsed:.2f}초\n(경과에는 대기·일시정지 포함)')
 
     def start(self):
         if self.busy() or self.experiment_running or self.play.busy():
             return
         try:
             n = int(self.n_var.get())
-            session = SearchSession(n)
+            if not 1 <= n <= MAX_N:
+                raise ValueError(f'N은 1~{MAX_N} 사이 정수여야 합니다.')
+            if len(self.initial_board) != n:
+                self.initial_board = [-1] * n
+            session = algorithm_session(self.algorithm.get(), n, self.initial_board)
         except ValueError as exc:
-            messagebox.showerror('N 입력 확인', f'N은 1~{MAX_N} 사이 정수입니다.\n{exc}', parent=self)
+            messagebox.showerror('입력 또는 초기 배치 확인', str(exc), parent=self)
             return
         self._cancel_tick()
         self.session = session
+        self.last_nonempty_board = None
         self.solution_index = 0
         self.started_at = perf_counter()
         self.elapsed_seconds = 0
         self.solution_label.set('0 / 0')
         self.coordinates.set('')
-        self.board.show(n)
+        self.board.show(n, self.initial_board)
         self.status.set('탐색 중')
         self._sync()
         self._schedule(1)
@@ -254,9 +318,12 @@ class App(tk.Tk):
             self._finish()
 
     def _display_event(self, event):
-        self.board.show(self.session.solver.n, event.board, event)
+        if event.kind != 'done':
+            self.board.show(self.session.solver.n, event.board, event)
+            if any(c >= 0 for c in event.board):
+                self.last_nonempty_board = event.board
         descriptions = {'try':'배치 시도', 'reject':'충돌 → 가지치기', 'place':'퀸 배치',
-                        'remove':'퀸 제거 → 백트래킹', 'solution':'유효한 해 발견', 'done':'탐색 완료'}
+                        'remove':'퀸 제거 → 백트래킹', 'solution':'유효한 해 발견', 'done':'탐색 완료', 'skip':'퀸 있음 → 남은 칸 생략, 다음 행으로', 'occupied':'퀸이 있는 행 · 이 칸 확인 후 다음 칸으로'}
         position = f' · {event.row+1}행 {event.col+1}열' if event.row >= 0 else ''
         self.status.set(descriptions[event.kind] + position)
         self.solution_label.set(f'발견: {len(self.session.solutions):,}개')
@@ -265,12 +332,22 @@ class App(tk.Tk):
     def _finish(self):
         self.elapsed_seconds = perf_counter() - self.started_at
         if self.session.state == 'completed':
-            self.status.set(f'탐색 완료 · 전체 {len(self.session.solutions):,}개 해')
+            self.status.set(f'탐색 완료 · {"조건부 해" if any(c >= 0 for c in self.initial_board) else "전체 해"} {len(self.session.solutions):,}개')
         else:
             self.status.set(f'중단 · 현재까지 {len(self.session.solutions):,}개 (부분 결과)')
         if self.session.solutions:
-            self.solution_index = 0
+            reference = tuple(self.initial_board) if any(c >= 0 for c in self.initial_board) else self.board.board
+            if not any(c >= 0 for c in reference):
+                reference = self.last_nonempty_board or reference
+            selected = closest_solution(self.session.solutions, reference)
+            self.solution_index = self.session.solutions.index(selected)
+            total = sum(c >= 0 for c in reference)
+            if total:
+                self.status.set(self.status.get() + f' · 기준 퀸 {total}개 중 {matching_queens(selected, reference)}개 일치')
             self.show_solution()
+        elif self.session.state == 'completed':
+            self.board.show(self.session.solver.n, self.initial_board)
+            self.status.set('탐색 완료 · 기존 퀸을 유지하는 해가 없습니다.')
         self._sync()
 
     def pause_resume(self):
@@ -312,7 +389,8 @@ class App(tk.Tk):
         if self.session:
             self.session.stop()
         self.session = None
-        self.board.show(8)
+        self.initial_board = [-1] * len(self.initial_board)
+        self.board.show(len(self.initial_board), self.initial_board)
         self.status.set('대기 · N과 탐색 방식을 선택하세요.')
         self.solution_label.set('0 / 0')
         self.coordinates.set('')
@@ -365,8 +443,8 @@ class App(tk.Tk):
         s = self.session
         complete = s.state == 'completed'
         self._save_csv(f'queens_N{s.solver.n}_{"complete" if complete else "partial"}.csv',
-             ['result_status','N','solution_index'] + [f'row_{i+1}_column' for i in range(s.solver.n)],
-             [('complete' if complete else 'partial', s.solver.n, i+1, *[c+1 for c in sol])
+             ['result_status','N','solution_index','algorithm','initial_columns_1based_0empty'] + [f'row_{i+1}_column' for i in range(s.solver.n)],
+             [('complete' if complete else 'partial', s.solver.n, i+1, self.algorithm.get(), ' '.join(str(c+1) for c in self.initial_board), *[c+1 for c in sol])
               for i, sol in enumerate(s.solutions)])
 
     def start_experiment(self):
@@ -451,8 +529,8 @@ class App(tk.Tk):
             '4. 완료 후 이전·다음·번호 입력으로 모든 해 열람 및 CSV 저장\n'
             '5. 성능 탭에서 작은 N 측정 후 큰 N 예측\n\n'
             'N=2,3은 해가 없습니다. 회전·반사도 서로 다른 해로 셉니다.\n'
-            'Q는 퀸입니다. 기본 탐색 탭은 자동 탐색 전용입니다.\n'
-            '확장 5종은 플레이 탭에서 선택합니다. 칸 클릭으로 배치합니다.\n'
+            '탐색 탭에서 기존/행 생략 알고리즘을 선택하고 초기 퀸을 클릭 배치합니다.\n'
+            '확장 모드는 플레이 탭에서 선택합니다. 칸 클릭으로 배치합니다.\n'
             '누적 계산 시간은 탐색 진행 및 해 저장 구간의 합입니다.\n'
             '성능 비교에는 별도 실험 탭의 측정값을 사용하세요.', parent=self)
 

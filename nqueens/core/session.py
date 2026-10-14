@@ -1,10 +1,14 @@
 """GUI와 분리된 탐색 상태 및 계산 시간. 한 이벤트씩 진행해 취소 가능."""
 from time import perf_counter
 from .solver import Solver
+from .row_skip import RowSkipSolver
 
 class SearchSession:
-    def __init__(self, n):
-        self.solver = Solver(n)
+    def __init__(self, n, initial_board=None, algorithm=None):
+        mode = algorithm or ('standard' if initial_board is None else 'row_skip')
+        if mode not in ('standard', 'row_skip'):
+            raise ValueError('지원하지 않는 알고리즘입니다.')
+        self.solver = Solver(n, initial_board) if mode == 'standard' else RowSkipSolver(n, [-1]*n if initial_board is None else initial_board)
         self.iterator = self.solver.steps()
         self.state = 'running'
         self.solutions = []

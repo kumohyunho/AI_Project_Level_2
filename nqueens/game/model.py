@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import random
 from ..core.solver import valid_solution
+from ..core.selection import closest_solution, matching_queens
 
 MODES = {'challenge': '사용자 도전 · 점수', 'fixed': '고정 퀸 챌린지',
          'blocked': '배치 금지 칸', 'weighted': '최대 점수 배치', 'coop': '사용자 · AI 교대 협동'}
@@ -116,8 +117,10 @@ class Game:
                 and not any((r,c) in self.puzzle.blocked for r,c in enumerate(self.board)))
 
     def reveal(self):
-        self.board = list(max(self.puzzle.solutions, key=self.puzzle.value)
-                          if self.puzzle.weights else self.puzzle.solutions[0])
+        reference = tuple(self.board)
+        self.board = list(closest_solution(self.puzzle.solutions, reference, self.puzzle.value))
+        self.reveal_matches = matching_queens(self.board, reference)
+        self.reveal_total = sum(c >= 0 for c in reference)
         self.owners = ['answer'] * self.puzzle.n
         for r,_ in self.puzzle.fixed: self.owners[r] = 'fixed'
         self.state = 'revealed'

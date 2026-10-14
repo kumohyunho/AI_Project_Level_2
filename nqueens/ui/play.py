@@ -61,7 +61,7 @@ class PlayPanel(ttk.Frame):
         ttk.Separator(side).pack(fill='x',pady=12)
         self.undo_button = ttk.Button(side,text='되돌리기',command=self.undo)
         self.undo_button.pack(fill='x',pady=3)
-        self.reveal_button = ttk.Button(side,text='정답 보기 (점수 제외)',command=self.reveal)
+        self.reveal_button = ttk.Button(side,text='유사한 정답 보기 (점수 제외)',command=self.reveal)
         self.reveal_button.pack(fill='x',pady=3)
         self.result = tk.StringVar()
         ttk.Label(side,textvariable=self.result,wraplength=275,foreground='#176c56').pack(anchor='w',pady=10)
@@ -194,7 +194,7 @@ class PlayPanel(ttk.Frame):
         self.game.reveal()
         self.board.set_game(self.game)
         self.status.set('정답 공개 · 점수 집계 제외')
-        self.result.set(f'최적 배치: {self.game.puzzle.optimum}점' if self.game.puzzle.weights else '보라색 퀸은 알고리즘이 찾은 정답입니다.')
+        self.result.set(f'기존 퀸 {self.game.reveal_total}개 중 {self.game.reveal_matches}개 위치 보존\n' + (f'이 정답: {self.game.puzzle.value(self.game.board)}점 / 최적값: {self.game.puzzle.optimum}점' if self.game.puzzle.weights else '현재 배치와 가장 유사한 정답입니다.'))
         self.refresh()
         self.host._sync()
 
