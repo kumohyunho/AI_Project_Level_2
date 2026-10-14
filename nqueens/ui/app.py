@@ -85,7 +85,7 @@ class App(tk.Tk):
         controls.pack(fill='x')
         self.algorithm = tk.StringVar(value='standard')
         self.algorithm_buttons = []
-        for label, value in [('기존 알고리즘', 'standard'), ('행 생략 알고리즘', 'row_skip')]:
+        for label, value in [('기존 알고리즘', 'standard'), ('행 생략 알고리즘', 'row_skip'), ('행열 생략 알고리즘', 'row_column_skip')]:
             button = ttk.Radiobutton(controls, text=label, variable=self.algorithm,
                                      value=value, command=self._algorithm_changed)
             button.pack(side='left', padx=(0, 7))
@@ -206,8 +206,12 @@ class App(tk.Tk):
 
     def _algorithm_changed(self):
         if self.busy(): return
-        self.algorithm_help.set('행 생략 알고리즘: 초기 퀸 또는 탐색 중 놓은 퀸이 있으면 남은 열을 건너뜁니다. (하늘색: 행 건너뛰기)' if self.algorithm.get() == 'row_skip' else
-                                '기존 알고리즘: 퀸이 있는 행도 남은 칸을 하나씩 확인합니다. 초기 퀸은 고정합니다. (클릭: 배치·삭제 / 같은 행 다른 칸: 이동)')
+        descriptions = {
+            'standard': '기존 알고리즘: 퀸이 있는 행도 남은 칸을 하나씩 확인합니다. 초기 퀸은 고정합니다.',
+            'row_skip': '행 생략 알고리즘: 퀸이 있는 행의 남은 칸을 생략합니다. (하늘색: 행 생략)',
+            'row_column_skip': '행열 생략 알고리즘: 점유 행 생략 + 사용 중인 열을 후보에서 제외. 남은 열의 대각선 검사만 수행합니다. (보라색 열: 제외)'
+        }
+        self.algorithm_help.set(descriptions[self.algorithm.get()])
         self._clear_search_result()
 
     def _board_click(self, event):
@@ -262,6 +266,8 @@ class App(tk.Tk):
         elapsed = perf_counter() - self.started_at if self.busy() else self.elapsed_seconds
         prefix = ('전체 조건부 해' if any(c >= 0 for c in self.initial_board) else '전체 해') if self.session.state == 'completed' else '현재까지 찾은 해'
         extra = f'생략한 칸: {s.skipped_cells:,}' if hasattr(s, 'skipped_cells') else f'퀸이 있는 행의 칸 확인: {s.occupied_checks:,}'
+        if hasattr(s, 'skipped_column_cells'):
+            extra = f'행 생략: {s.skipped_cells:,}칸 / 열 생략: {s.skipped_column_cells:,}칸'
         self.stats.set(f'{extra}\n{prefix}: {s.count:,}\n배치 검사: {s.attempts:,}\n유효 배치: {s.placements:,}\n백트래킹: {s.backtracks:,}\n누적 계산: {self.session.compute_seconds:.4f}초\n진행 경과: {elapsed:.2f}초\n(경과에는 대기·일시정지 포함)')
 
     def start(self):
@@ -323,8 +329,12 @@ class App(tk.Tk):
             if any(c >= 0 for c in event.board):
                 self.last_nonempty_board = event.board
         descriptions = {'try':'배치 시도', 'reject':'충돌 → 가지치기', 'place':'퀸 배치',
-                        'remove':'퀸 제거 → 백트래킹', 'solution':'유효한 해 발견', 'done':'탐색 완료', 'skip':'퀸 있음 → 남은 칸 생략, 다음 행으로', 'occupied':'퀸이 있는 행 · 이 칸 확인 후 다음 칸으로'}
-        position = f' · {event.row+1}행 {event.col+1}열' if event.row >= 0 else ''
+                        'remove':'퀸 제거 → 백트래킹', 'solution':'유효한 해 발견', 'done':'탐색 완료', 'skip':'퀸 있음 → 남은 칸 생략, 다음 행으로', 'occupied':'퀸이 있는 행 · 이 칸 확인 후 다음 칸으로', 'skip_columns':'퀸이 있는 열을 후보에서 제외'}
+        if event.kind == 'skip_columns':
+            used = ', '.join(str(c+1) for c in sorted(c for c in event.board if c >= 0))
+            position = f' · {event.row+1}행에서 {used}열 생략'
+        else:
+            position = f' · {event.row+1}행 {event.col+1}열' if event.row >= 0 else ''
         self.status.set(descriptions[event.kind] + position)
         self.solution_label.set(f'발견: {len(self.session.solutions):,}개')
         self.coordinates.set('')

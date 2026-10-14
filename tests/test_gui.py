@@ -98,7 +98,7 @@ class GuiTests(unittest.TestCase):
         a = self.app
         a.n_var.set('4')
         a._set_initial_cell(1,0)
-        for mode,count in [('standard',1),('row_skip',1)]:
+        for mode,count in [('standard',1),('row_skip',1),('row_column_skip',1)]:
             a.algorithm.set(mode)
             a._algorithm_changed()
             a.mode.set('fast')

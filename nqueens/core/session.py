@@ -2,13 +2,15 @@
 from time import perf_counter
 from .solver import Solver
 from .row_skip import RowSkipSolver
+from .row_column_skip import RowColumnSkipSolver
 
 class SearchSession:
     def __init__(self, n, initial_board=None, algorithm=None):
         mode = algorithm or ('standard' if initial_board is None else 'row_skip')
-        if mode not in ('standard', 'row_skip'):
+        if mode not in ('standard', 'row_skip', 'row_column_skip'):
             raise ValueError('지원하지 않는 알고리즘입니다.')
-        self.solver = Solver(n, initial_board) if mode == 'standard' else RowSkipSolver(n, [-1]*n if initial_board is None else initial_board)
+        solver_type = {'standard': Solver, 'row_skip': RowSkipSolver, 'row_column_skip': RowColumnSkipSolver}[mode]
+        self.solver = solver_type(n, [-1]*n if initial_board is None else initial_board)
         self.iterator = self.solver.steps()
         self.state = 'running'
         self.solutions = []

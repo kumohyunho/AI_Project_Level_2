@@ -27,6 +27,11 @@ test_invalid_input (test_gui.GuiTests.test_invalid_input) ... skipped 'GUI 디�
 test_invalid_n_does_not_damage_initial_board (test_gui.GuiTests.test_invalid_n_does_not_damage_initial_board) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_play_generation_coop_and_stop (test_gui.GuiTests.test_play_generation_coop_and_stop) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_stop_chooses_current_solution (test_gui.GuiTests.test_stop_chooses_current_solution) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_controls_and_factory (test_row_column_skip.RowColumnSkipTests.test_controls_and_factory) ... ok
+test_empty_boards_same_solutions (test_row_column_skip.RowColumnSkipTests.test_empty_boards_same_solutions) ... ok
+test_fixed_solutions (test_row_column_skip.RowColumnSkipTests.test_fixed_solutions) ... ok
+test_initial_conflicts_and_reuse_rejected (test_row_column_skip.RowColumnSkipTests.test_initial_conflicts_and_reuse_rejected) ... ok
+test_occupied_columns_never_tried (test_row_column_skip.RowColumnSkipTests.test_occupied_columns_never_tried) ... ok
 test_conflict_vs_no_completion (test_row_skip.RowSkipTests.test_conflict_vs_no_completion) ... ok
 test_empty_equals_baseline (test_row_skip.RowSkipTests.test_empty_equals_baseline) ... ok
 test_full_board_no_attempts (test_row_skip.RowSkipTests.test_full_board_no_attempts) ... ok
@@ -46,6 +51,6 @@ test_stop_partial (test_solver.SolverTests.test_stop_partial) ... ok
 test_validation (test_solver.SolverTests.test_validation) ... ok
 
 ----------------------------------------------------------------------
-Ran 46 tests in 4.766s
+Ran 51 tests in 5.931s
 
 OK (skipped=8)

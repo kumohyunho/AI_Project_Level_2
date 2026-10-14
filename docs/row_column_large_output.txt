@@ -1,0 +1,2 @@
+N=11: 2680 unique valid solutions, 546357 candidate checks, 1.379825s
+N=12: 14200 unique valid solutions, 2915740 candidate checks, 6.930539s
