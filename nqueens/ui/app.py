@@ -1,0 +1,469 @@
+"""Tk 메인 스레드에서만 위젯 조작. 탐색은 짧은 after 작업으로 분할한다."""
+import csv
+import queue
+import threading
+import tkinter as tk
+from tkinter import ttk, messagebox, filedialog
+from time import perf_counter
+from .board import Board
+from .play import PlayPanel
+from ..core.session import SearchSession
+from ..core.solver import MAX_N
+from ..analysis.experiment import measure, predict
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title('N-Queens · 백트래킹 탐색 실험실')
+        self.geometry('1160x780')
+        self.minsize(1000, 780)
+        self.configure(background='#f4f6fa')
+        self.session = None
+        self.solution_index = 0
+        self.started_at = 0
+        self.elapsed_seconds = 0
+        self.timer_id = None
+        self.experiment_running = False
+        self.cancel_experiment = threading.Event()
+        self.results_queue = queue.Queue()
+        self.rows = []
+        self.closing = False
+        self.protocol('WM_DELETE_WINDOW', self.close)
+        self._style()
+        self._menu()
+        self._build()
+        self.after(50, self._poll)
+        self.bind('<F5>', lambda _e: self.play.new_game() if self.tabs.select() == str(self.play) else self.start())
+        self.bind('<Escape>', lambda _e: self.play.stop() if self.tabs.select() == str(self.play) else self.stop())
+        self._sync()
+
+    def _style(self):
+        style = ttk.Style(self)
+        style.theme_use('clam')
+        style.configure('.', font=('맑은 고딕', 10))
+        style.configure('TFrame', background='#f4f6fa')
+        style.configure('TLabel', background='#f4f6fa', foreground='#24364e')
+        style.configure('Title.TLabel', font=('맑은 고딕', 19, 'bold'))
+        style.configure('TButton', padding=(10, 7))
+        style.configure('Treeview', rowheight=28)
+
+    def _menu(self):
+        menu = tk.Menu(self)
+        file_menu = tk.Menu(menu, tearoff=False)
+        file_menu.add_command(label='새 탐색 / 초기화', command=self.reset)
+        file_menu.add_command(label='찾은 해 CSV 저장', command=self.export_solutions)
+        file_menu.add_separator()
+        file_menu.add_command(label='종료', command=self.close)
+        menu.add_cascade(label='파일', menu=file_menu)
+        help_menu = tk.Menu(menu, tearoff=False)
+        help_menu.add_command(label='사용 방법', command=self.help)
+        menu.add_cascade(label='도움말', menu=help_menu)
+        self.config(menu=menu)
+
+    def _build(self):
+        header = ttk.Frame(self, padding=(22, 16))
+        header.pack(fill='x')
+        ttk.Label(header, text='N-Queens 탐색 실험실', style='Title.TLabel').pack(anchor='w')
+        ttk.Label(header, text='행별 DFS · 충돌 가지치기 · 백트래킹  |  기본 기능 + 확장 5종').pack(anchor='w', pady=(5, 0))
+        self.tabs = ttk.Notebook(self)
+        self.tabs.pack(fill='both', expand=True, padx=18, pady=(0, 16))
+        self.search_tab = ttk.Frame(self.tabs, padding=12)
+        self.experiment_tab = ttk.Frame(self.tabs, padding=16)
+        self.tabs.add(self.search_tab, text='  탐색 & 모든 해  ')
+        self.tabs.add(self.experiment_tab, text='  성능 측정 & 큰 N 예측  ')
+        self._search_ui()
+        self._experiment_ui()
+        self.play = PlayPanel(self.tabs, self)
+        self.tabs.add(self.play, text="  플레이 · 확장 5종  ")
+
+    def _search_ui(self):
+        controls = ttk.Frame(self.search_tab)
+        controls.pack(fill='x')
+        ttk.Label(controls, text='보드 N').pack(side='left')
+        self.n_var = tk.StringVar(value='8')
+        self.n_input = ttk.Spinbox(controls, from_=1, to=MAX_N, width=4, textvariable=self.n_var)
+        self.n_input.pack(side='left', padx=8)
+        self.mode = tk.StringVar(value='step')
+        self.mode_step = ttk.Radiobutton(controls, text='단계별', variable=self.mode, value='step')
+        self.mode_step.pack(side='left')
+        self.mode_fast = ttk.Radiobutton(controls, text='빠른 전체 탐색', variable=self.mode, value='fast')
+        self.mode_fast.pack(side='left', padx=8)
+        ttk.Label(controls, text='단계 간격(ms)').pack(side='left', padx=(16, 4))
+        self.delay = tk.StringVar(value='80')
+        ttk.Combobox(controls, textvariable=self.delay, values=['10', '30', '80', '200', '500'],
+                     width=5, state='readonly').pack(side='left')
+        buttons = ttk.Frame(self.search_tab)
+        buttons.pack(fill='x', pady=10)
+        self.start_button = ttk.Button(buttons, text='탐색 시작 (F5)', command=self.start)
+        self.start_button.pack(side='left')
+        self.pause_button = ttk.Button(buttons, text='일시정지', command=self.pause_resume)
+        self.pause_button.pack(side='left', padx=5)
+        self.step_button = ttk.Button(buttons, text='한 단계', command=self.single_step)
+        self.step_button.pack(side='left')
+        self.stop_button = ttk.Button(buttons, text='중단 (Esc)', command=self.stop)
+        self.stop_button.pack(side='left', padx=5)
+        self.reset_button = ttk.Button(buttons, text='초기화', command=self.reset)
+        self.reset_button.pack(side='left')
+        ttk.Label(self.search_tab, text='노랑: 시도   ·   빨강: 충돌   ·   초록: 배치   ·   보라: 백트래킹   |   진행 중 탐색 방식 변경 가능').pack(anchor='w', pady=(0, 5))
+        body = ttk.Frame(self.search_tab)
+        body.pack(fill='both', expand=True)
+        self.board = Board(body)
+        self.board.pack(side='left', fill='both', expand=True)
+        side = ttk.Frame(body, width=300, padding=(15, 5))
+        side.pack(side='right', fill='y')
+        side.pack_propagate(False)
+        self.status = tk.StringVar(value='대기 · N과 탐색 방식을 선택하세요.')
+        ttk.Label(side, textvariable=self.status, wraplength=270, font=('맑은 고딕', 12, 'bold')).pack(anchor='w', pady=(0, 14))
+        self.stats = tk.StringVar()
+        ttk.Label(side, textvariable=self.stats, wraplength=270, justify='left').pack(anchor='w')
+        ttk.Separator(side).pack(fill='x', pady=14)
+        ttk.Label(side, text='찾은 해 열람', font=('맑은 고딕', 12, 'bold')).pack(anchor='w')
+        self.solution_label = tk.StringVar(value='0 / 0')
+        ttk.Label(side, textvariable=self.solution_label).pack(anchor='w', pady=6)
+        nav = ttk.Frame(side)
+        nav.pack(fill='x')
+        self.prev_button = ttk.Button(nav, text='◀ 이전', command=lambda: self.navigate(-1))
+        self.prev_button.pack(side='left')
+        self.next_button = ttk.Button(nav, text='다음 ▶', command=lambda: self.navigate(1))
+        self.next_button.pack(side='left', padx=5)
+        jump = ttk.Frame(side)
+        jump.pack(fill='x', pady=8)
+        self.jump_var = tk.StringVar(value='1')
+        ttk.Entry(jump, textvariable=self.jump_var, width=8).pack(side='left')
+        self.jump_button = ttk.Button(jump, text='번 해 보기', command=self.jump)
+        self.jump_button.pack(side='left', padx=5)
+        self.export_button = ttk.Button(side, text='찾은 해 전체 CSV 저장', command=self.export_solutions)
+        self.export_button.pack(anchor='w', pady=4)
+        self.coordinates = tk.StringVar()
+        ttk.Label(side, textvariable=self.coordinates, wraplength=270).pack(anchor='w', pady=10)
+
+    def _experiment_ui(self):
+        ttk.Label(self.experiment_tab, text='작은 N을 직접 측정하고, 큰 N으로 외삽합니다.',
+                  style='Title.TLabel').pack(anchor='w', pady=(0, 10))
+        ttk.Label(self.experiment_tab, text='N=4부터 선택한 N까지 각 3회 측정 → 중앙값 사용. 화면·애니메이션·해 저장 제외.\n'
+                  '탐색과 동일한 알고리즘의 전체 해 개수 및 실행 시간입니다. 실험 중 다른 탐색은 시작할 수 없습니다.').pack(anchor='w')
+        bar = ttk.Frame(self.experiment_tab)
+        bar.pack(fill='x', pady=12)
+        ttk.Label(bar, text='측정 최대 N').pack(side='left')
+        self.bench_max = tk.StringVar(value='9')
+        self.bench_input = ttk.Combobox(bar, textvariable=self.bench_max, values=['6','7','8','9','10'], width=4, state='readonly')
+        self.bench_input.pack(side='left', padx=8)
+        self.bench_button = ttk.Button(bar, text='실험 시작', command=self.start_experiment)
+        self.bench_button.pack(side='left')
+        self.bench_stop = ttk.Button(bar, text='실험 중단', command=self.stop_experiment)
+        self.bench_stop.pack(side='left', padx=8)
+        self.bench_export = ttk.Button(bar, text='측정값 CSV 저장', command=self.export_measurements)
+        self.bench_export.pack(side='left')
+        self.bench_status = tk.StringVar(value='아직 측정하지 않았습니다.')
+        ttk.Label(self.experiment_tab, textvariable=self.bench_status).pack(anchor='w', pady=6)
+        self.table = ttk.Treeview(self.experiment_tab, columns=('n','count','median','range'), show='headings', height=7)
+        for key, label, width in [('n','N',80),('count','전체 해 개수',160),('median','중앙값 (초)',180),('range','최소 ~ 최대 (초)',300)]:
+            self.table.heading(key, text=label)
+            self.table.column(key, width=width, anchor='center')
+        self.table.pack(fill='x')
+        predict_bar = ttk.Frame(self.experiment_tab)
+        predict_bar.pack(fill='x', pady=12)
+        ttk.Label(predict_bar, text='예측할 큰 N (7~20)').pack(side='left')
+        self.target = tk.StringVar(value='13')
+        ttk.Spinbox(predict_bar, from_=7, to=20, textvariable=self.target, width=5).pack(side='left', padx=8)
+        ttk.Button(predict_bar, text='측정 결과로 예측', command=self.show_prediction).pack(side='left')
+        self.prediction = tk.StringVar(value='실험을 완료한 뒤 예측을 실행하세요.')
+        ttk.Label(self.experiment_tab, textvariable=self.prediction, wraplength=970, justify='left').pack(anchor='w')
+        ttk.Label(self.experiment_tab, text='주의: log(값) = a + b×N 가정의 단순 외삽입니다. 실제 해 개수나 실행 시간을 보장하지 않습니다.\n'
+                  '홀수·짝수 변화, 비선형 증가, PC 성능에 따라 오차가 커집니다. R²는 측정 구간의 적합도이며 예측 정확도가 아닙니다.',
+                  wraplength=970, foreground='#9b4424').pack(anchor='w', pady=14)
+
+    def busy(self):
+        return self.session is not None and self.session.state in ('running', 'paused')
+
+    def _sync(self):
+        busy = self.busy()
+        state = self.session.state if self.session else 'idle'
+        def enable(widget, yes):
+            widget.configure(state='normal' if yes else 'disabled')
+        enable(self.start_button, not busy and not self.experiment_running and not self.play.busy())
+        enable(self.n_input, not busy and not self.experiment_running)
+        enable(self.pause_button, busy)
+        self.pause_button.configure(text='재개' if state == 'paused' else '일시정지')
+        enable(self.step_button, state == 'paused')
+        enable(self.stop_button, busy)
+        available = bool(self.session and self.session.solutions) and state != 'running'
+        for widget in (self.prev_button, self.next_button, self.jump_button, self.export_button):
+            enable(widget, available)
+        enable(self.bench_button, not busy and not self.experiment_running and not self.play.busy())
+        enable(self.bench_stop, self.experiment_running)
+        enable(self.bench_export, bool(self.rows) and not self.experiment_running)
+        self.bench_input.configure(state='disabled' if self.experiment_running else 'readonly')
+        self._stats()
+
+    def _stats(self):
+        if not self.session:
+            self.stats.set('해 개수: 0\n배치 검사: 0\n유효 배치: 0\n백트래킹: 0\n누적 계산: 0초\n진행 경과: 0초')
+            return
+        s = self.session.solver
+        elapsed = perf_counter() - self.started_at if self.busy() else self.elapsed_seconds
+        prefix = '전체 해' if self.session.state == 'completed' else '현재까지 찾은 해'
+        self.stats.set(f'{prefix}: {s.count:,}\n배치 검사: {s.attempts:,}\n유효 배치: {s.placements:,}\n백트래킹: {s.backtracks:,}\n누적 계산: {self.session.compute_seconds:.4f}초\n진행 경과: {elapsed:.2f}초\n(경과에는 대기·일시정지 포함)')
+
+    def start(self):
+        if self.busy() or self.experiment_running or self.play.busy():
+            return
+        try:
+            n = int(self.n_var.get())
+            session = SearchSession(n)
+        except ValueError as exc:
+            messagebox.showerror('N 입력 확인', f'N은 1~{MAX_N} 사이 정수입니다.\n{exc}', parent=self)
+            return
+        self._cancel_tick()
+        self.session = session
+        self.solution_index = 0
+        self.started_at = perf_counter()
+        self.elapsed_seconds = 0
+        self.solution_label.set('0 / 0')
+        self.coordinates.set('')
+        self.board.show(n)
+        self.status.set('탐색 중')
+        self._sync()
+        self._schedule(1)
+
+    def _schedule(self, delay):
+        self._cancel_tick()
+        self.timer_id = self.after(delay, self._tick)
+
+    def _cancel_tick(self):
+        if self.timer_id is not None:
+            self.after_cancel(self.timer_id)
+            self.timer_id = None
+
+    def _tick(self):
+        self.timer_id = None
+        if not self.session or self.session.state != 'running':
+            return
+        event = None
+        deadline = perf_counter() + .008
+        while True:
+            event = self.session.advance()
+            if self.session.state != 'running' or self.mode.get() == 'step' or perf_counter() >= deadline:
+                break
+        if event:
+            self._display_event(event)
+        self._sync()
+        if self.session.state == 'running':
+            self._schedule(int(self.delay.get()) if self.mode.get() == 'step' else 1)
+        else:
+            self._finish()
+
+    def _display_event(self, event):
+        self.board.show(self.session.solver.n, event.board, event)
+        descriptions = {'try':'배치 시도', 'reject':'충돌 → 가지치기', 'place':'퀸 배치',
+                        'remove':'퀸 제거 → 백트래킹', 'solution':'유효한 해 발견', 'done':'탐색 완료'}
+        position = f' · {event.row+1}행 {event.col+1}열' if event.row >= 0 else ''
+        self.status.set(descriptions[event.kind] + position)
+        self.solution_label.set(f'발견: {len(self.session.solutions):,}개')
+        self.coordinates.set('')
+
+    def _finish(self):
+        self.elapsed_seconds = perf_counter() - self.started_at
+        if self.session.state == 'completed':
+            self.status.set(f'탐색 완료 · 전체 {len(self.session.solutions):,}개 해')
+        else:
+            self.status.set(f'중단 · 현재까지 {len(self.session.solutions):,}개 (부분 결과)')
+        if self.session.solutions:
+            self.solution_index = 0
+            self.show_solution()
+        self._sync()
+
+    def pause_resume(self):
+        if not self.busy():
+            return
+        if self.session.state == 'running':
+            self.session.pause()
+            self._cancel_tick()
+            self.status.set('일시정지 · 한 단계 진행 또는 재개 가능')
+        else:
+            self.session.resume()
+            self.status.set('탐색 재개')
+            self._schedule(1)
+        self._sync()
+
+    def single_step(self):
+        if not self.session or self.session.state != 'paused':
+            return
+        event = self.session.advance(single=True)
+        if event:
+            self._display_event(event)
+        if self.session.state == 'completed':
+            self._finish()
+        else:
+            self.status.set('일시정지 · ' + self.status.get())
+        self._sync()
+
+    def stop(self):
+        if not self.busy():
+            return
+        self._cancel_tick()
+        self.session.stop()
+        self._finish()
+
+    def reset(self):
+        if self.busy() and not messagebox.askyesno('초기화', '진행 중 탐색과 찾은 해를 지울까요?', parent=self):
+            return
+        self._cancel_tick()
+        if self.session:
+            self.session.stop()
+        self.session = None
+        self.board.show(8)
+        self.status.set('대기 · N과 탐색 방식을 선택하세요.')
+        self.solution_label.set('0 / 0')
+        self.coordinates.set('')
+        self._sync()
+
+    def navigate(self, delta):
+        if self.session and self.session.solutions and self.session.state != 'running':
+            self.solution_index = (self.solution_index + delta) % len(self.session.solutions)
+            self.show_solution()
+
+    def jump(self):
+        if not self.session or not self.session.solutions or self.session.state == 'running':
+            return
+        try:
+            index = int(self.jump_var.get()) - 1
+            if not 0 <= index < len(self.session.solutions):
+                raise ValueError
+        except ValueError:
+            messagebox.showerror('해 번호', f'1~{len(self.session.solutions)} 사이 정수를 입력하세요.', parent=self)
+            return
+        self.solution_index = index
+        self.show_solution()
+
+    def show_solution(self):
+        solution = self.session.solutions[self.solution_index]
+        self.board.show(self.session.solver.n, solution)
+        self.solution_label.set(f'{self.solution_index+1:,} / {len(self.session.solutions):,}')
+        self.jump_var.set(str(self.solution_index+1))
+        self.coordinates.set('각 행의 퀸 열 번호:\n' + ', '.join(str(c+1) for c in solution))
+
+    def _save_csv(self, name, header, rows):
+        path = filedialog.asksaveasfilename(parent=self, defaultextension='.csv',
+                    initialfile=name, filetypes=[('CSV 파일', '*.csv')])
+        if not path:
+            return
+        try:
+            with open(path, 'w', newline='', encoding='utf-8-sig') as file:
+                writer = csv.writer(file)
+                writer.writerow(header)
+                writer.writerows(rows)
+        except OSError as exc:
+            messagebox.showerror('저장 실패', str(exc), parent=self)
+            return
+        messagebox.showinfo('저장 완료', f'저장했습니다.\n{path}', parent=self)
+
+    def export_solutions(self):
+        if not self.session or not self.session.solutions or self.session.state == 'running':
+            messagebox.showinfo('해 저장', '해를 찾은 뒤 일시정지하거나 탐색을 종료하세요.', parent=self)
+            return
+        s = self.session
+        complete = s.state == 'completed'
+        self._save_csv(f'queens_N{s.solver.n}_{"complete" if complete else "partial"}.csv',
+             ['result_status','N','solution_index'] + [f'row_{i+1}_column' for i in range(s.solver.n)],
+             [('complete' if complete else 'partial', s.solver.n, i+1, *[c+1 for c in sol])
+              for i, sol in enumerate(s.solutions)])
+
+    def start_experiment(self):
+        if self.busy() or self.experiment_running or self.play.busy():
+            return
+        maximum = int(self.bench_max.get())
+        self.rows.clear()
+        self.table.delete(*self.table.get_children())
+        self.prediction.set('실험 중입니다. 완료 후 예측하세요.')
+        self.cancel_experiment.clear()
+        self.experiment_running = True
+        self.bench_status.set('측정 준비 중')
+        self._sync()
+        def worker():
+            try:
+                for n in range(4, maximum+1):
+                    self.results_queue.put(('progress', n))
+                    row = measure(n, self.cancel_experiment)
+                    if row is None:
+                        break
+                    self.results_queue.put(('row', row))
+                self.results_queue.put(('end', self.cancel_experiment.is_set()))
+            except Exception as exc:
+                self.results_queue.put(('error', str(exc)))
+        threading.Thread(target=worker, daemon=True, name='nqueens-experiment').start()
+
+    def stop_experiment(self):
+        if self.experiment_running:
+            self.cancel_experiment.set()
+            self.bench_status.set('중단 요청 · 현재 계산 정리 중')
+
+    def _poll(self):
+        if self.closing:
+            return
+        try:
+            while True:
+                kind, value = self.results_queue.get_nowait()
+                if kind == 'progress':
+                    self.bench_status.set(f'N={value} 측정 중 (3회 반복)')
+                elif kind == 'row':
+                    self.rows.append(value)
+                    self.table.insert('', 'end', values=(value['n'], f"{value['count']:,}",
+                        f"{value['seconds']:.6f}", f"{value['min_seconds']:.6f} ~ {value['max_seconds']:.6f}"))
+                elif kind in ('end', 'error'):
+                    self.experiment_running = False
+                    self.bench_status.set(('오류: ' + value) if kind == 'error' else
+                         ('실험 중단 · 완료된 N의 측정만 유지' if value else '실험 완료 · 예측을 실행할 수 있습니다.'))
+                    self._sync()
+        except queue.Empty:
+            pass
+        self.after(50, self._poll)
+
+    def show_prediction(self):
+        if self.experiment_running:
+            return
+        try:
+            target = int(self.target.get())
+            if not 7 <= target <= 20:
+                raise ValueError('예측 N은 7~20입니다.')
+            result = predict(self.rows, target)
+        except ValueError as exc:
+            messagebox.showerror('예측 조건', str(exc), parent=self)
+            return
+        c, t = result['count'], result['seconds']
+        self.prediction.set(f"[추정값] N={target}: 해 약 {round(c['value']):,}개 / 계산 시간 약 {t['value']:,.4f}초\n"
+            f"사용한 N: {', '.join(map(str, result['fit_ns']))} (최근 최대 5개 측정값)\n"
+            f"해 개수 모델: ln(Q) = {c['intercept']:.4f} + {c['slope']:.4f}×N, R²={c['r2']:.4f}\n"
+            f"시간 모델: ln(T) = {t['intercept']:.4f} + {t['slope']:.4f}×N, R²={t['r2']:.4f}\n"
+            '모든 해를 실제 탐색한 결과가 아닙니다. 큰 N일수록 외삽 오차가 커질 수 있습니다.')
+
+    def export_measurements(self):
+        if not self.rows or self.experiment_running:
+            return
+        keys = ['n','count','seconds','min_seconds','max_seconds','repeats']
+        self._save_csv('nqueens_measurements.csv', keys, ([r[k] for k in keys] for r in self.rows))
+
+    def help(self):
+        messagebox.showinfo('사용 방법',
+            '1. N=1~12 선택 → 단계별 또는 빠른 전체 탐색 → 시작\n'
+            '2. 일시정지 중 한 단계 진행, 재개, 해 열람 가능\n'
+            '3. 중단 결과는 부분 결과입니다. 다시 시작하면 처음부터 탐색합니다.\n'
+            '4. 완료 후 이전·다음·번호 입력으로 모든 해 열람 및 CSV 저장\n'
+            '5. 성능 탭에서 작은 N 측정 후 큰 N 예측\n\n'
+            'N=2,3은 해가 없습니다. 회전·반사도 서로 다른 해로 셉니다.\n'
+            'Q는 퀸입니다. 기본 탐색 탭은 자동 탐색 전용입니다.\n'
+            '확장 5종은 플레이 탭에서 선택합니다. 칸 클릭으로 배치합니다.\n'
+            '누적 계산 시간은 탐색 진행 및 해 저장 구간의 합입니다.\n'
+            '성능 비교에는 별도 실험 탭의 측정값을 사용하세요.', parent=self)
+
+    def close(self):
+        if (self.busy() or self.experiment_running or self.play.busy()) and not messagebox.askyesno(
+                '종료', '진행 중인 작업을 중단하고 종료할까요?', parent=self):
+            return
+        self.closing = True
+        self.play.shutdown()
+        self.cancel_experiment.set()
+        self._cancel_tick()
+        if self.session:
+            self.session.stop()
+        self.destroy()

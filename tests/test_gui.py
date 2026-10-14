@@ -1,0 +1,95 @@
+"""디스플레이가 있는 로컬 PC에서는 실제 Tk 창으로 동작 검사."""
+import time
+import unittest
+from unittest.mock import patch
+import tkinter as tk
+from nqueens.ui.app import App
+
+class GuiTests(unittest.TestCase):
+    def setUp(self):
+        try: self.app = App()
+        except tk.TclError as exc: self.skipTest(f'GUI 디스플레이 미지원: {exc}')
+        self.app.withdraw()
+        self.app.update()
+
+    def tearDown(self):
+        if hasattr(self,'app'):
+            self.app.play.shutdown()
+            self.app.cancel_experiment.set()
+            if self.app.session: self.app.session.stop()
+            self.app.closing = True
+            self.app._cancel_tick()
+            self.app.destroy()
+
+    def pump(self,predicate):
+        deadline = time.perf_counter()+10
+        while not predicate() and time.perf_counter()<deadline:
+            self.app.update()
+            time.sleep(.002)
+        self.assertTrue(predicate())
+
+    def test_controls(self):
+        a = self.app
+        a.n_var.set('4')
+        a.start()
+        a.pause_resume()
+        self.assertEqual(a.session.state,'paused')
+        a.single_step()
+        self.assertEqual(a.session.solver.attempts,1)
+        a.stop()
+        self.assertEqual(a.session.state,'stopped')
+        a.reset()
+        self.assertIsNone(a.session)
+        a.mode.set('fast')
+        a.start()
+        self.pump(lambda:a.session.state=='completed')
+        self.assertEqual(len(a.session.solutions),2)
+        a.navigate(1)
+        self.assertEqual(a.solution_index,1)
+        a.jump_var.set('1')
+        a.jump()
+        self.assertEqual(a.solution_index,0)
+
+    def test_invalid_input(self):
+        self.app.n_var.set('abc')
+        with patch('nqueens.ui.app.messagebox.showerror') as error:
+            self.app.start()
+            error.assert_called_once()
+        self.assertIsNone(self.app.session)
+
+    def test_experiment_prediction(self):
+        a = self.app
+        a.bench_max.set('6')
+        a.start_experiment()
+        self.pump(lambda:not a.experiment_running)
+        self.assertEqual([r['count'] for r in a.rows],[2,10,4])
+        a.show_prediction()
+        self.assertIn('[추정값]',a.prediction.get())
+
+    def test_play_generation_coop_and_stop(self):
+        a = self.app
+        p = a.play
+        p.mode_var.set('사용자 · AI 교대 협동')
+        p.n_var.set('4')
+        p.new_game()
+        self.pump(lambda:not p.preparing)
+        self.assertTrue(p.game.compatible())
+        a.start()
+        self.assertIsNone(a.session)
+        p.click(0,1)
+        self.pump(lambda:p.game.state != 'waiting_ai')
+        self.assertEqual(sum(c>=0 for c in p.game.board),2)
+        p.undo()
+        self.assertEqual(p.game.board,[-1]*4)
+        p.stop()
+        self.assertEqual(p.game.state,'stopped')
+        self.assertIsNone(p.clock_id)
+
+    def test_cancel_preparation(self):
+        p = self.app.play
+        p.n_var.set('10')
+        p.new_game()
+        p.stop()
+        self.assertFalse(p.preparing)
+        self.assertIsNone(p.prepare_id)
+        self.assertFalse(p.busy())

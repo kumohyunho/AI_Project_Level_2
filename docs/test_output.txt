@@ -1,0 +1,35 @@
+test_cancel_before (test_experiment.ExperimentTests.test_cancel_before) ... ok
+test_cancel_during (test_experiment.ExperimentTests.test_cancel_during) ... ok
+test_exact_exponential_fit (test_experiment.ExperimentTests.test_exact_exponential_fit) ... ok
+test_fit_requirements (test_experiment.ExperimentTests.test_fit_requirements) ... ok
+test_measure (test_experiment.ExperimentTests.test_measure) ... ok
+test_all_modes_all_sizes_solvable (test_game.GameTests.test_all_modes_all_sizes_solvable) ... ok
+test_any_valid_solution_accepted (test_game.GameTests.test_any_valid_solution_accepted) ... ok
+test_blocked_has_no_wall_effect (test_game.GameTests.test_blocked_has_no_wall_effect) ... ok
+test_click_move_delete_undo_and_conflict_rollback (test_game.GameTests.test_click_move_delete_undo_and_conflict_rollback) ... ok
+test_coop_completes_odd_and_even_sizes (test_game.GameTests.test_coop_completes_odd_and_even_sizes) ... ok
+test_coop_dead_end_rejected_atomically (test_game.GameTests.test_coop_dead_end_rejected_atomically) ... ok
+test_coop_turn_and_pair_undo (test_game.GameTests.test_coop_turn_and_pair_undo) ... ok
+test_fixed_constraints_cannot_be_modified (test_game.GameTests.test_fixed_constraints_cannot_be_modified) ... ok
+test_input_validation (test_game.GameTests.test_input_validation) ... ok
+test_no_play_after_reveal_or_stop (test_game.GameTests.test_no_play_after_reveal_or_stop) ... ok
+test_weighted_optimum_and_reveal (test_game.GameTests.test_weighted_optimum_and_reveal) ... ok
+test_weighted_suboptimal_is_valid_completion (test_game.GameTests.test_weighted_suboptimal_is_valid_completion) ... ok
+test_cancel_preparation (test_gui.GuiTests.test_cancel_preparation) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_controls (test_gui.GuiTests.test_controls) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_experiment_prediction (test_gui.GuiTests.test_experiment_prediction) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_invalid_input (test_gui.GuiTests.test_invalid_input) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_play_generation_coop_and_stop (test_gui.GuiTests.test_play_generation_coop_and_stop) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_counts_uniqueness_validity (test_solver.SolverTests.test_counts_uniqueness_validity) ... ok
+test_event_sequence (test_solver.SolverTests.test_event_sequence) ... ok
+test_independent_oracle (test_solver.SolverTests.test_independent_oracle) ... ok
+test_no_reuse (test_solver.SolverTests.test_no_reuse) ... ok
+test_pause_step_resume (test_solver.SolverTests.test_pause_step_resume) ... ok
+test_single_step_completion (test_solver.SolverTests.test_single_step_completion) ... ok
+test_stop_partial (test_solver.SolverTests.test_stop_partial) ... ok
+test_validation (test_solver.SolverTests.test_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 1.430s
+
+OK (skipped=5)

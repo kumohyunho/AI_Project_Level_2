@@ -1,0 +1,229 @@
+"""확장 탭. 문제 준비/AI 응답/시계는 모두 Tk after로 예약한다."""
+import tkinter as tk
+from tkinter import ttk, messagebox
+from time import perf_counter
+from ..core.session import SearchSession
+from ..game.model import Game, MODES, create_puzzle
+from .play_board import PlayBoard
+
+RULES = {
+ 'challenge': '빈 보드에서 N개 퀸을 놓으세요. 완료 시간과 수정 횟수로 점수를 계산합니다.',
+ 'fixed': '금색 퀸은 이동할 수 없습니다. 나머지 행에 퀸을 놓으세요. 정답에서 추출하여 해결 가능합니다.',
+ 'blocked': '× 칸에는 놓을 수 없습니다. 공격선은 금지 칸을 그대로 통과합니다. 벽이 아닙니다.',
+ 'weighted': '각 칸의 숫자가 점수입니다. 유효한 N개 퀸의 점수 합을 최대화하세요. 완료 후 최적값과 비교합니다.',
+ 'coop': '사용자(파랑)와 AI(초록)가 번갈아 빈 행에 배치합니다. 완성 불가능한 수는 취소됩니다. 되돌리기는 사용자+AI 한 턴을 복구합니다.'}
+
+class PlayPanel(ttk.Frame):
+    def __init__(self, master, host):
+        super().__init__(master,padding=12)
+        self.host = host
+        self.game = None
+        self.preparation = None
+        self.preparing = False
+        self.prepare_id = self.ai_id = self.clock_id = None
+        self.started = self.elapsed = self.first_seconds = 0.0
+        self._build()
+        self.refresh()
+
+    def busy(self):
+        return self.preparing or bool(self.game and self.game.state in ('playing','waiting_ai'))
+
+    def _build(self):
+        controls = ttk.Frame(self)
+        controls.pack(fill='x')
+        ttk.Label(controls,text='확장 모드').pack(side='left')
+        self.mode_var = tk.StringVar(value=MODES['challenge'])
+        self.mode_input = ttk.Combobox(controls,textvariable=self.mode_var,values=list(MODES.values()),state='readonly',width=25)
+        self.mode_input.pack(side='left',padx=8)
+        ttk.Label(controls,text='N').pack(side='left')
+        self.n_var = tk.StringVar(value='8')
+        self.n_input = ttk.Combobox(controls,textvariable=self.n_var,values=list(range(4,11)),state='readonly',width=4)
+        self.n_input.pack(side='left',padx=8)
+        self.new_button = ttk.Button(controls,text='새 문제 시작',command=self.new_game)
+        self.new_button.pack(side='left')
+        self.retry_button = ttk.Button(controls,text='같은 문제 재도전',command=self.retry)
+        self.retry_button.pack(side='left',padx=8)
+        self.stop_button = ttk.Button(controls,text='플레이 중단',command=self.stop)
+        self.stop_button.pack(side='left')
+        self.rule_var = tk.StringVar(value='모드와 N을 선택한 뒤 새 문제를 시작하세요.')
+        ttk.Label(self,textvariable=self.rule_var,wraplength=1030).pack(anchor='w',pady=10)
+        body = ttk.Frame(self)
+        body.pack(fill='both',expand=True)
+        self.board = PlayBoard(body,self.click)
+        self.board.pack(side='left',fill='both',expand=True)
+        side = ttk.Frame(body,width=300,padding=(12,4))
+        side.pack(side='right',fill='y')
+        side.pack_propagate(False)
+        self.status = tk.StringVar(value='시작 대기')
+        ttk.Label(side,textvariable=self.status,wraplength=275,font=('맑은 고딕',12,'bold')).pack(anchor='w',pady=(0,12))
+        self.stats = tk.StringVar()
+        ttk.Label(side,textvariable=self.stats,wraplength=275).pack(anchor='w')
+        ttk.Separator(side).pack(fill='x',pady=12)
+        self.undo_button = ttk.Button(side,text='되돌리기',command=self.undo)
+        self.undo_button.pack(fill='x',pady=3)
+        self.reveal_button = ttk.Button(side,text='정답 보기 (점수 제외)',command=self.reveal)
+        self.reveal_button.pack(fill='x',pady=3)
+        self.result = tk.StringVar()
+        ttk.Label(side,textvariable=self.result,wraplength=275,foreground='#176c56').pack(anchor='w',pady=10)
+        ttk.Label(side,text='클릭: 배치 / 같은 퀸: 삭제\n같은 행 다른 칸: 이동\n금색: 고정 / 초록: AI\n시계는 탭 이동 시간도 포함합니다.',wraplength=275).pack(anchor='w',pady=5)
+
+    def _cancel(self, name):
+        timer = getattr(self,name)
+        if timer is not None:
+            self.after_cancel(timer)
+            setattr(self,name,None)
+
+    def shutdown(self):
+        for name in ('prepare_id','ai_id','clock_id'): self._cancel(name)
+        if self.preparation: self.preparation.stop()
+        self.preparing = False
+
+    def new_game(self):
+        if self.host.busy() or self.host.experiment_running:
+            messagebox.showinfo('작업 진행 중','기본 탐색이나 성능 실험을 먼저 종료하세요.',parent=self)
+            return
+        if self.busy() and not messagebox.askyesno('새 문제','진행 중인 플레이를 끝내고 새 문제를 만들까요?',parent=self): return
+        mode = next(k for k,v in MODES.items() if v == self.mode_var.get())
+        n = int(self.n_var.get())
+        self.shutdown()
+        self.game = None
+        self.board.game = None
+        self.board.show(n)
+        self.preparing = True
+        self.pending_mode = mode
+        self.preparation = SearchSession(n)
+        self.first_seconds = 0.0
+        self.result.set('')
+        self.rule_var.set(RULES[mode])
+        self.status.set('문제 준비 · 모든 기본 해 탐색 중')
+        self.refresh()
+        self.host._sync()
+        self.prepare_id = self.after(1,self._prepare)
+
+    def _prepare(self):
+        self.prepare_id = None
+        if not self.preparing: return
+        deadline = perf_counter()+.008
+        while self.preparation.state == 'running' and perf_counter()<deadline:
+            event = self.preparation.advance()
+            if event.kind == 'solution' and not self.first_seconds:
+                self.first_seconds = self.preparation.compute_seconds
+        if self.preparation.state == 'running':
+            self.prepare_id = self.after(1,self._prepare)
+            return
+        puzzle = create_puzzle(self.preparation.solver.n,self.pending_mode,self.preparation.solutions)
+        self.preparation = None
+        self.preparing = False
+        self._begin(puzzle)
+
+    def _begin(self,puzzle):
+        self.game = Game(puzzle)
+        self.started = perf_counter()
+        self.elapsed = 0.0
+        self.result.set('')
+        self.status.set('사용자 차례' if puzzle.mode == 'coop' else '퀸을 배치하세요.')
+        self.rule_var.set(RULES[puzzle.mode])
+        self.board.set_game(self.game)
+        self.refresh()
+        self.host._sync()
+        self._clock()
+
+    def _clock(self):
+        self.clock_id = None
+        if self.game and self.game.state in ('playing','waiting_ai'):
+            self.elapsed = perf_counter()-self.started
+            self.refresh_stats()
+            self.clock_id = self.after(100,self._clock)
+
+    def retry(self):
+        if not self.game or self.preparing or self.host.busy() or self.host.experiment_running: return
+        if self.busy() and not messagebox.askyesno('재도전','현재 플레이를 끝내고 같은 문제를 다시 시작할까요?',parent=self): return
+        puzzle = self.game.puzzle
+        self.shutdown()
+        self._begin(puzzle)
+
+    def click(self,row,col):
+        if not self.game or self.game.state != 'playing': return
+        try: self.game.click(row,col)
+        except ValueError as exc:
+            self.status.set(str(exc))
+            return
+        self.board.set_game(self.game)
+        if self.game.state == 'completed':
+            self._complete()
+        elif self.game.state == 'waiting_ai':
+            self.status.set('AI 차례 · 완성 가능한 해에서 다음 위치 선택')
+            self.ai_id = self.after(350,self._ai)
+        else:
+            self.status.set('배치 반영 · 계속 진행하세요.')
+        self.refresh()
+
+    def _ai(self):
+        self.ai_id = None
+        if not self.game or self.game.state != 'waiting_ai': return
+        position = self.game.ai_move()
+        self.board.set_game(self.game)
+        if self.game.state == 'completed': self._complete()
+        else: self.status.set(f'AI: {position[0]+1}행 {position[1]+1}열 배치 → 사용자 차례')
+        self.refresh()
+
+    def _complete(self):
+        self.elapsed = perf_counter()-self.started
+        self._cancel('clock_id')
+        p = self.game.puzzle
+        if p.mode == 'weighted':
+            value = p.value(self.game.board)
+            self.status.set('최적 배치 달성!' if value == p.optimum else '유효한 배치 완성')
+            self.result.set(f'배치 점수: {value}점\n최적값: {p.optimum}점\n최적값과 차이: {p.optimum-value}점\n같은 문제 재도전으로 개선할 수 있습니다.')
+        else:
+            self.status.set('공동 완성!' if p.mode == 'coop' else '도전 완료!')
+            self.result.set(f'완료 점수: {self.game.score(self.elapsed):,}점\n10,000 − 시간(초)×10 − 수정×100\n(시간 감점은 정수, 최저 0점)')
+        self.host._sync()
+
+    def undo(self):
+        if self.game and self.game.undo():
+            self.board.set_game(self.game)
+            self.status.set('되돌렸습니다. 수정 횟수 +1')
+            self.refresh()
+
+    def reveal(self):
+        if not self.game or self.game.state not in ('playing','completed','stopped'): return
+        if self.game.state == 'playing' and not messagebox.askyesno('정답 공개','플레이를 종료하고 정답을 볼까요? 점수는 집계하지 않습니다.',parent=self): return
+        self._cancel('clock_id')
+        self.elapsed = perf_counter()-self.started if self.game.state == 'playing' else self.elapsed
+        self.game.reveal()
+        self.board.set_game(self.game)
+        self.status.set('정답 공개 · 점수 집계 제외')
+        self.result.set(f'최적 배치: {self.game.puzzle.optimum}점' if self.game.puzzle.weights else '보라색 퀸은 알고리즘이 찾은 정답입니다.')
+        self.refresh()
+        self.host._sync()
+
+    def stop(self):
+        if not self.busy(): return
+        self.shutdown()
+        if self.game:
+            self.elapsed = perf_counter()-self.started
+            self.game.state = 'stopped'
+        self.status.set('중단 · 점수 집계 제외')
+        self.refresh()
+        self.host._sync()
+
+    def refresh_stats(self):
+        if not self.game:
+            self.stats.set('문제 준비 시간은 플레이 시간에 포함되지 않습니다.')
+            return
+        g,p = self.game,self.game.puzzle
+        text = f'N={p.n} / 배치: {sum(c >= 0 for c in g.board)}/{p.n}\n플레이 시간: {self.elapsed:.1f}초\n사용자 조작: {g.moves}회\n수정·되돌리기: {g.corrections}회'
+        if p.weights: text += f'\n현재 칸 점수 합: {p.value(g.board)}점'
+        if p.mode == 'challenge': text += f'\n기본 탐색 첫 해 계산: {self.first_seconds:.6f}초\n(사람의 플레이 시간과 측정 범위가 다름)'
+        self.stats.set(text)
+
+    def refresh(self):
+        active = self.game and self.game.state == 'playing'
+        for widget in (self.mode_input,self.n_input): widget.configure(state='disabled' if self.preparing else 'readonly')
+        self.new_button.configure(state='disabled' if self.preparing else 'normal')
+        self.retry_button.configure(state='normal' if self.game and not self.preparing else 'disabled')
+        self.stop_button.configure(state='normal' if self.busy() else 'disabled')
+        self.undo_button.configure(state='normal' if active and self.game.history else 'disabled')
+        self.reveal_button.configure(state='normal' if self.game and self.game.state in ('playing','completed','stopped') else 'disabled')
+        self.refresh_stats()

@@ -1,0 +1,30 @@
+N=4: 2 solutions, median 0.000101s
+N=5: 10 solutions, median 0.000381s
+N=6: 4 solutions, median 0.001227s
+N=7: 40 solutions, median 0.005310s
+N=8: 92 solutions, median 0.023044s
+N=9: 352 solutions, median 0.101725s
+N=10: 724 solutions, median 0.450378s
+추정값 (실제 탐색 결과 아님):
+{
+  "target": 13,
+  "fit_ns": [
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "count": {
+    "value": 44132.41758694958,
+    "slope": 1.257174578401581,
+    "intercept": -5.648319635159313,
+    "r2": 0.9568239330675198
+  },
+  "seconds": {
+    "value": 37.453226902810435,
+    "slope": 1.4764227951787317,
+    "intercept": -15.570403465443212,
+    "r2": 0.9999868188183212
+  }
+}

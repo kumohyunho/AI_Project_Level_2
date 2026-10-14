@@ -1,0 +1,2 @@
+# 외부 pip 패키지 없음. Python 표준 라이브러리만 사용합니다.
+# Tkinter는 Python 설치 프로그램의 Tcl/Tk 구성 요소로 설치합니다.
