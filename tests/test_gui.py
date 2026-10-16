@@ -15,6 +15,7 @@ class GuiTests(unittest.TestCase):
     def tearDown(self):
         if hasattr(self,'app'):
             self.app.play.shutdown()
+            if self.app.comparison_window: self.app.comparison_window.shutdown()
             self.app.cancel_experiment.set()
             if self.app.session: self.app.session.stop()
             self.app.closing = True
@@ -106,7 +107,7 @@ class GuiTests(unittest.TestCase):
             self.pump(lambda:a.session.state=='completed')
             self.assertEqual(len(a.session.solutions),count)
             self.assertEqual(a.board.board,(2,0,3,1))
-        self.assertEqual(len(a.play.mode_input['values']),5)
+        self.assertEqual(len(a.play.mode_input['values']),6)
 
     def test_invalid_n_does_not_damage_initial_board(self):
         a = self.app
@@ -128,3 +129,70 @@ class GuiTests(unittest.TestCase):
         a.board.show(8,reference)
         a.stop()
         self.assertEqual(a.board.board,reference)
+
+    def test_six_modes_and_comparison_graph(self):
+        from nqueens.core.registry import ALGORITHMS
+        from nqueens.ui.comparison_window import METRICS
+        a=self.app
+        self.assertEqual(len(a.algorithm_buttons),6)
+        a.open_comparison()
+        w=a.comparison_window
+        w.maximum.set('4'); w.repeats.set('1')
+        w.start()
+        self.assertTrue(a.comparison_busy())
+        a.start()
+        self.assertIsNone(a.session)
+        self.pump(lambda:not w.running)
+        self.assertEqual(len(w.rows),len(ALGORITHMS))
+        self.assertTrue(all(r['count']==1 for r in w.rows))
+        for metric in METRICS:
+            for log in (False,True):
+                w.metric.set(metric); w.logarithmic.set(log); w.draw()
+                self.assertTrue(w.canvas.find_all())
+        w.close()
+        self.assertIsNone(a.comparison_window)
+
+    def test_min_conflicts_status_and_export(self):
+        a=self.app
+        a.algorithm.set('min_conflicts');a._algorithm_changed()
+        a.n_var.set('4');a.mode.set('fast');a.start()
+        self.pump(lambda:a.session.state=='completed')
+        self.assertEqual(len(a.session.solutions),1)
+        self.assertIn('해 1개',a.status.get())
+        with patch.object(a,'_save_csv') as save:
+            a.export_solutions()
+            self.assertIn('single_solution',save.call_args.args[0])
+            self.assertEqual(save.call_args.args[2][0][0],'single_solution')
+        a.open_comparison();w=a.comparison_window
+        w.scope.set('모든 해 탐색 (5종)');w._scope_changed()
+        self.assertFalse(w.selected['min_conflicts'].get())
+        self.assertEqual(str(w.check_by_mode['min_conflicts']['state']),'disabled')
+        w.close()
+
+    def test_mixed_paths_score_undo_and_retry(self):
+        from nqueens.game.mixed import MIXED_MODE
+        from nqueens.game.chess import PIECES,attack_union
+        p=self.app.play
+        p.mode_var.set(MIXED_MODE);p.n_var.set('8');p.new_game()
+        self.assertFalse(p.preparing)
+        g=p.game;original=g.current;preview=g.next_piece
+        self.assertIn('현재 말:',p.piece_preview.get())
+        self.assertIn('다음 말:',p.piece_preview.get())
+        self.assertIn(PIECES[preview][0],p.piece_preview.get())
+        p.paths_var.set(True);p.toggle_paths()
+        self.assertEqual(len(p.board.find_withtag('legal')),64)
+        position=sorted(g.legal_cells())[0]
+        p.click(*position)
+        self.assertEqual(g.points,PIECES[original][2])
+        self.assertEqual(len(p.board.find_withtag('attack')),len(attack_union(g.pieces,8)))
+        second=g.current
+        self.assertEqual(second,preview)
+        p.undo();self.assertEqual(g.points,0);self.assertEqual(g.current,original)
+        p.click(*position);self.assertEqual(g.current,second)
+        while g.state=='playing':p.click(*sorted(g.legal_cells())[0])
+        self.assertIn('최종 점수',p.result.get())
+        p.undo();self.assertEqual(g.state,'playing')
+        p.stop();p.retry();self.assertEqual(p.game.current,original)
+        p.paths_var.set(False);p.toggle_paths()
+        self.assertFalse(p.board.find_withtag('attack'))
+        p.stop()

@@ -25,9 +25,11 @@ class Board(tk.Canvas):
             for c in range(self.n):
                 x, y = left + c * cell, top + r * cell
                 color = '#e4eaf2' if (r + c) % 2 == 0 else '#9bacc4'
+                if self.event and self.event.kind in ('select_row', 'dead_end') and r == self.event.row:
+                    color = '#b9dfd2' if self.event.kind == 'select_row' else '#ed9292'
                 if self.event and (r, c) == (self.event.row, self.event.col):
                     color = {'try': '#f8ce69', 'reject': '#ed9292',
-                             'place': '#88d2ba', 'remove': '#c5aff0', 'skip': '#8dd9ec', 'occupied': '#efb778'}.get(self.event.kind, color)
+                             'place': '#88d2ba', 'remove': '#c5aff0', 'skip': '#8dd9ec', 'occupied': '#efb778', 'select_conflict': '#ed9292', 'move': '#88d2ba'}.get(self.event.kind, color)
                 self.create_rectangle(x, y, x + cell, y + cell, fill=color, outline='white')
                 if self.board[r] == c:
                     self.create_oval(x + cell*.18, y + cell*.18, x + cell*.82,

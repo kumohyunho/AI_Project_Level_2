@@ -1,0 +1,3 @@
+diagonal_skip 14200
+neighborhood_skip 14200
+mrv 14200
