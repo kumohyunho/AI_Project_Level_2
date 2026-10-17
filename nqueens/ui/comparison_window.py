@@ -5,6 +5,7 @@ import queue
 import threading
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
+from .theme import banner
 from ..core.registry import ALGORITHMS
 from ..analysis.comparison import compare_n
 
@@ -26,7 +27,7 @@ class ComparisonWindow(tk.Toplevel):
         self.messages = queue.Queue()
         self.poll_id = None
         self.title('알고리즘 성능 비교 · 실제 측정')
-        self.geometry('1120x840')
+        self.geometry('1240x920')
         self.minsize(950,760)
         self.protocol('WM_DELETE_WINDOW',self.close)
         self._build()
@@ -34,6 +35,7 @@ class ComparisonWindow(tk.Toplevel):
         self.poll_id = self.after(50,self._poll)
 
     def _build(self):
+        banner(self, '알고리즘 성능 비교', '같은 조건에서 측정한 실행 시간과 탐색량을 비교하세요.')
         top = ttk.Frame(self,padding=12)
         top.pack(fill='x')
         ttk.Label(top,text='비교할 알고리즘 선택',font=('맑은 고딕',13,'bold')).pack(anchor='w')
@@ -66,7 +68,7 @@ class ComparisonWindow(tk.Toplevel):
         self.repeats = tk.StringVar(value='3')
         self.repeat_input = ttk.Combobox(options,textvariable=self.repeats,values=[1,3,5],state='readonly',width=4)
         self.repeat_input.pack(side='left',padx=5)
-        self.start_button = ttk.Button(options,text='성능 비교 시작',command=self.start)
+        self.start_button = ttk.Button(options,text='성능 비교 시작',style='Primary.TButton',command=self.start)
         self.start_button.pack(side='left',padx=10)
         self.stop_button = ttk.Button(options,text='중단',command=self.stop)
         self.stop_button.pack(side='left')

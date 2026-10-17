@@ -6,8 +6,10 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from time import perf_counter
 from .board import Board
+from .theme import apply_theme, banner
 from .play import PlayPanel
-from .mixed_window import MixedWindow
+from .page_stack import PageStack
+from .algorithm_dialog import AlgorithmDialog
 from .comparison_window import ComparisonWindow
 from .scroll_frame import ScrollFrame
 from .symmetry_window import SymmetryWindow
@@ -22,13 +24,13 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title('N-Queens · 백트래킹 탐색 실험실')
-        self.geometry('1160x780')
-        self.minsize(1000, 780)
+        self.geometry('1240x880')
+        self.minsize(1080, 780)
         self.configure(background='#f4f6fa')
         self.last_nonempty_board = None
         self.initial_board = [-1] * 8
         self.comparison_window = None
-        self.mixed_window = None
+        self.algorithm_popup = None
         self.session = None
         self.solution_index = 0
         self.started_at = 0
@@ -44,20 +46,13 @@ class App(tk.Tk):
         self._menu()
         self._build()
         self.after(50, self._poll)
-        self.bind('<F5>', lambda _e: self.play.new_game() if self.tabs.select() == str(self.play) else self.start())
-        self.bind('<Escape>', lambda _e: self.play.stop() if self.tabs.select() == str(self.play) else self.stop())
+        self.bind('<F5>', lambda _e: self._page_shortcut('start'))
+        self.bind('<Escape>', lambda _e: self._page_shortcut('stop'))
         self._sync()
         self.n_var.trace_add('write', self._n_changed)
 
     def _style(self):
-        style = ttk.Style(self)
-        style.theme_use('clam')
-        style.configure('.', font=('맑은 고딕', 10))
-        style.configure('TFrame', background='#f4f6fa')
-        style.configure('TLabel', background='#f4f6fa', foreground='#24364e')
-        style.configure('Title.TLabel', font=('맑은 고딕', 19, 'bold'))
-        style.configure('TButton', padding=(10, 7))
-        style.configure('Treeview', rowheight=28)
+        apply_theme(self)
 
     def _menu(self):
         menu = tk.Menu(self)
@@ -76,12 +71,12 @@ class App(tk.Tk):
         self.config(menu=menu)
 
     def _build(self):
-        header = ttk.Frame(self, padding=(22, 16))
-        header.pack(fill='x')
-        ttk.Label(header, text='N-Queens 탐색 실험실', style='Title.TLabel').pack(anchor='w')
-        ttk.Label(header, text='행별 DFS · 충돌 가지치기 · 백트래킹  |  기본 기능 + 확장 모드').pack(anchor='w', pady=(5, 0))
-        self.tabs = ttk.Notebook(self)
-        self.tabs.pack(fill='both', expand=True, padx=18, pady=(0, 16))
+        banner(self, 'N-Queens 탐색 실험실',
+               '알고리즘의 움직임을 관찰하고, 직접 배치하며, 성능을 비교하세요.', 'ALGORITHM  /  PLAY')
+        navigation = ttk.Frame(self, style='Background.TFrame', padding=(18, 14))
+        navigation.pack(fill='x')
+        self.tabs = PageStack(self)
+        self.tabs.pack(fill='both', expand=True, padx=18, pady=(0, 18))
         self.search_tab = ttk.Frame(self.tabs, padding=12)
         self.experiment_tab = ttk.Frame(self.tabs, padding=16)
         self.tabs.add(self.search_tab, text='  탐색 & 모든 해  ')
@@ -90,35 +85,55 @@ class App(tk.Tk):
         self._experiment_ui()
         self.play = PlayPanel(self.tabs, self)
         self.tabs.add(self.play, text="  플레이 · 확장 모드  ")
-        self.mixed_button = ttk.Button(self.tabs, text='혼합 체스말 · 새 창', command=self.open_mixed)
-        self.mixed_button.place(relx=1.0, x=-6, y=0, anchor='ne')
-
+        self.mixed = PlayPanel(self.tabs, self, mixed_only=True)
+        self.tabs.add(self.mixed)
+        self.navigation = tk.StringVar(value=str(self.search_tab))
+        self.navigation_buttons = []
+        for title, panel in (('탐색 & 모든 해', self.search_tab),
+                             ('성능 측정 & 큰 N 예측', self.experiment_tab),
+                             ('플레이 · 확장 모드', self.play),
+                             ('혼합 체스말', self.mixed)):
+            button = ttk.Radiobutton(navigation, text=title, style='Nav.TRadiobutton',
+                                     variable=self.navigation, value=str(panel),
+                                     command=lambda p=panel: self.tabs.select(p))
+            button.pack(side='left', padx=(0, 6))
+            self.navigation_buttons.append(button)
+        self.mixed_button = self.navigation_buttons[-1]
+        self.tabs.bind('<<PageChanged>>',
+                       lambda _e: self.navigation.set(self.tabs.select()))
 
     def play_busy(self, exclude=None):
-        panels = [self.play]
-        if self.mixed_window is not None:
-            panels.append(self.mixed_window.panel)
-        return any(p is not exclude and p.busy() for p in panels)
+        return any(p is not exclude and p.busy() for p in (self.play, self.mixed))
 
     def open_mixed(self):
-        if self.mixed_window is None:
-            self.mixed_window = MixedWindow(self)
-        self.mixed_window.deiconify()
-        self.mixed_window.lift()
-        self.mixed_window.focus_set()
+        self.tabs.select(self.mixed)
+
+    def _page_shortcut(self, action):
+        current = self.tabs.select()
+        if current in (str(self.play), str(self.mixed)):
+            panel = self.play if current == str(self.play) else self.mixed
+            (panel.new_game if action == 'start' else panel.stop)()
+        elif current == str(self.experiment_tab):
+            (self.start_experiment if action == 'start' else self.stop_experiment)()
+        else:
+            (self.start if action == 'start' else self.stop)()
+
+    def open_algorithm_selector(self):
+        if self.busy():
+            return
+        if self.algorithm_popup is None:
+            self.algorithm_popup = AlgorithmDialog(self)
+        else:
+            self.algorithm_popup.lift()
 
     def _search_ui(self):
-        algorithms = ttk.Frame(self.search_tab)
-        algorithms.pack(fill='x',pady=(0,6))
         self.algorithm = tk.StringVar(value='standard')
-        self.algorithm_buttons = []
-        for i,(value,(label,_)) in enumerate(ALGORITHMS.items()):
-            button = ttk.Radiobutton(algorithms,text=label,variable=self.algorithm,
-                                     value=value,command=self._algorithm_changed)
-            button.grid(row=i//3,column=i%3,sticky='w',padx=(0,25),pady=3)
-            self.algorithm_buttons.append(button)
-        controls = ttk.Frame(self.search_tab)
+        self.algorithm_title = tk.StringVar(value='알고리즘 선택 · 기존 ▾')
+        controls = ttk.Frame(self.search_tab, padding=(2, 8))
         controls.pack(fill='x')
+        self.algorithm_select = ttk.Button(controls, textvariable=self.algorithm_title,
+                                           command=self.open_algorithm_selector)
+        self.algorithm_select.pack(side='left', padx=(0, 16))
         ttk.Label(controls, text='보드 N').pack(side='left')
         self.n_var = tk.StringVar(value='8')
         self.n_input = ttk.Spinbox(controls, from_=1, to=MAX_N, width=4, textvariable=self.n_var)
@@ -132,21 +147,21 @@ class App(tk.Tk):
         self.delay = tk.StringVar(value='80')
         ttk.Combobox(controls, textvariable=self.delay, values=['10', '30', '80', '200', '500'],
                      width=5, state='readonly').pack(side='left')
-        ttk.Button(controls,text='알고리즘 성능 비교',command=self.open_comparison).pack(side='right')
         buttons = ttk.Frame(self.search_tab)
-        buttons.pack(fill='x', pady=10)
-        self.start_button = ttk.Button(buttons, text='탐색 시작 (F5)', command=self.start)
+        buttons.pack(fill='x', pady=(0, 10))
+        ttk.Button(buttons,text='알고리즘 성능 비교',command=self.open_comparison).pack(side='right')
+        self.start_button = ttk.Button(buttons, text='▶  탐색 시작 (F5)', style='Primary.TButton', command=self.start)
         self.start_button.pack(side='left')
         self.pause_button = ttk.Button(buttons, text='일시정지', command=self.pause_resume)
         self.pause_button.pack(side='left', padx=5)
         self.step_button = ttk.Button(buttons, text='한 단계', command=self.single_step)
         self.step_button.pack(side='left')
-        self.stop_button = ttk.Button(buttons, text='중단 (Esc)', command=self.stop)
+        self.stop_button = ttk.Button(buttons, text='중단 (Esc)', style='Danger.TButton', command=self.stop)
         self.stop_button.pack(side='left', padx=5)
         self.reset_button = ttk.Button(buttons, text='초기화', command=self.reset)
         self.reset_button.pack(side='left')
         self.algorithm_help = tk.StringVar(value='기존 알고리즘: 퀸이 있는 행도 남은 칸을 하나씩 확인합니다. 초기 퀸은 고정합니다. (클릭: 배치·삭제 / 같은 행 다른 칸: 이동)')
-        ttk.Label(self.search_tab, textvariable=self.algorithm_help, wraplength=1060).pack(anchor='w', pady=(0, 5))
+        ttk.Label(self.search_tab, textvariable=self.algorithm_help, wraplength=1150, style='Muted.TLabel').pack(anchor='w', pady=(0, 5))
         body = ttk.Frame(self.search_tab)
         body.pack(fill='both', expand=True)
         self.board = Board(body)
@@ -156,11 +171,11 @@ class App(tk.Tk):
         sidebar.pack(side='right',fill='y')
         side = sidebar.content
         self.status = tk.StringVar(value='대기 · N과 탐색 방식을 선택하세요.')
-        ttk.Label(side, textvariable=self.status, wraplength=270, font=('맑은 고딕', 12, 'bold')).pack(anchor='w', pady=(0, 14))
+        ttk.Label(side, textvariable=self.status, wraplength=270, style='Status.TLabel').pack(anchor='w', pady=(0, 14))
         self.stats = tk.StringVar()
         ttk.Label(side, textvariable=self.stats, wraplength=270, justify='left').pack(anchor='w')
         ttk.Separator(side).pack(fill='x', pady=14)
-        ttk.Label(side, text='찾은 해 열람', font=('맑은 고딕', 12, 'bold')).pack(anchor='w')
+        ttk.Label(side, text='찾은 해 열람', style='Section.TLabel').pack(anchor='w')
         self.solution_label = tk.StringVar(value='0 / 0')
         ttk.Label(side, textvariable=self.solution_label).pack(anchor='w', pady=6)
         nav = ttk.Frame(side)
@@ -193,7 +208,7 @@ class App(tk.Tk):
         self.bench_max = tk.StringVar(value='9')
         self.bench_input = ttk.Combobox(bar, textvariable=self.bench_max, values=['6','7','8','9','10'], width=4, state='readonly')
         self.bench_input.pack(side='left', padx=8)
-        self.bench_button = ttk.Button(bar, text='실험 시작', command=self.start_experiment)
+        self.bench_button = ttk.Button(bar, text='실험 시작', style='Primary.TButton', command=self.start_experiment)
         self.bench_button.pack(side='left')
         self.bench_stop = ttk.Button(bar, text='실험 중단', command=self.stop_experiment)
         self.bench_stop.pack(side='left', padx=8)
@@ -247,6 +262,7 @@ class App(tk.Tk):
             'bitmask': '비트마스크: 사용 열과 대각선 공격 상태를 누적·이동하며 안전 후보만 탐색합니다. 모든 해를 구합니다.',
             'mrv': '최소 후보 행 우선: 남은 행 중 안전한 칸이 가장 적은 행부터 탐색합니다. 동점은 위쪽 행 우선입니다.'
         }
+        self.algorithm_title.set('알고리즘 선택 · '+ALGORITHMS[self.algorithm.get()][0]+' ▾')
         self.algorithm_help.set(descriptions[self.algorithm.get()])
         self._clear_search_result()
 
@@ -288,8 +304,7 @@ class App(tk.Tk):
             widget.configure(state='normal' if yes else 'disabled')
         enable(self.start_button, not busy and not self.experiment_running and not self.play_busy() and not self.comparison_busy())
         enable(self.n_input, not busy and not self.experiment_running)
-        for button in self.algorithm_buttons:
-            enable(button, not busy)
+        enable(self.algorithm_select, not busy)
         enable(self.pause_button, busy)
         self.pause_button.configure(text='재개' if state == 'paused' else '일시정지')
         enable(self.step_button, state == 'paused')
@@ -626,8 +641,7 @@ class App(tk.Tk):
             return
         self.closing = True
         self.play.shutdown()
-        if self.mixed_window:
-            self.mixed_window.panel.shutdown()
+        self.mixed.shutdown()
         if self.comparison_window:
             self.comparison_window.shutdown()
         self.cancel_experiment.set()

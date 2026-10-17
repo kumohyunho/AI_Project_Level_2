@@ -2,6 +2,7 @@
 import tkinter as tk
 from tkinter import messagebox
 from .play import PlayPanel
+from .theme import banner
 
 
 class MixedWindow(tk.Toplevel):
@@ -9,8 +10,10 @@ class MixedWindow(tk.Toplevel):
         super().__init__(host)
         self.host = host
         self.title('혼합 체스말 · 점수 퍼즐')
-        self.geometry('1120x780')
-        self.minsize(1000, 740)
+        self.geometry('1240x880')
+        self.minsize(1080, 780)
+        banner(self, '혼합 체스말 퍼즐',
+               '현재 말과 다음 말을 확인하고, 서로 공격하지 않는 칸에 배치하세요.', 'MIXED CHESS')
         self.panel = PlayPanel(self, host, mixed_only=True)
         self.panel.pack(fill='both', expand=True)
         self.protocol('WM_DELETE_WINDOW', self.close)

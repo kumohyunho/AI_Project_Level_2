@@ -43,7 +43,7 @@ class PlayBoard(Board):
         for r in range(p.n):
             for c in range(p.n):
                 x,y = left+c*cell,top+r*cell
-                color = '#e4eaf2' if (r+c)%2 == 0 else '#9bacc4'
+                color = '#e9f0f8' if (r+c)%2 == 0 else '#a8bdd6'
                 if (r,c) in attacked: color = '#f2c7a5'
                 if (r,c) in blocked: color = '#475569'
                 tags = ('cell',f'cell_{r}_{c}') + (('attack',) if (r,c) in attacked else ())
@@ -62,5 +62,5 @@ class PlayBoard(Board):
                     fill = {'fixed':'#a76b08','ai':'#167965','answer':'#7656a3','user':'#233c64'}[owner]
                     self.create_oval(x+cell*.18,y+cell*.18,x+cell*.82,y+cell*.82,fill=fill,outline='')
                     self.create_text(x+cell/2,y+cell/2,text=PIECES[kind][1],fill='white',font=('Arial',max(10,int(cell*.32)),'bold'))
-            self.create_text(left-16,top+(r+.5)*cell,text=str(r+1),fill='#334155')
-            self.create_text(left+(r+.5)*cell,top-16,text=str(r+1),fill='#334155')
+            self.create_text(left-16,top+(r+.5)*cell,text=str(r+1),fill='#334155',font=('Arial',11,'bold'))
+            self.create_text(left+(r+.5)*cell,top-16,text=str(r+1),fill='#334155',font=('Arial',11,'bold'))

@@ -14,14 +14,17 @@ class GuiTests(unittest.TestCase):
         env=patch.dict(os.environ,{'NQUEENS_DATA_DIR':directory.name})
         env.start();self.addCleanup(env.stop)
         try: self.app = App()
-        except tk.TclError as exc: self.skipTest(f'GUI 디스플레이 미지원: {exc}')
+        except tk.TclError as exc:
+            if 'no display name' in str(exc) or "couldn't connect to display" in str(exc):
+                self.skipTest(f'GUI 디스플레이 미지원: {exc}')
+            raise
         self.app.withdraw()
         self.app.update()
 
     def tearDown(self):
         if hasattr(self,'app'):
             self.app.play.shutdown()
-            if self.app.mixed_window: self.app.mixed_window.panel.shutdown()
+            self.app.mixed.shutdown()
             if self.app.comparison_window: self.app.comparison_window.shutdown()
             self.app.cancel_experiment.set()
             if self.app.session: self.app.session.stop()
@@ -141,7 +144,9 @@ class GuiTests(unittest.TestCase):
         from nqueens.core.registry import ALGORITHMS
         from nqueens.ui.comparison_window import METRICS
         a=self.app
-        self.assertEqual(len(a.algorithm_buttons),7)
+        a.open_algorithm_selector()
+        self.assertEqual(len(a.algorithm_popup.buttons),7)
+        a.algorithm_popup.close()
         a.open_comparison()
         w=a.comparison_window
         w.maximum.set('4'); w.repeats.set('1')
@@ -180,7 +185,7 @@ class GuiTests(unittest.TestCase):
         from nqueens.game.mixed import MIXED_MODE
         from nqueens.game.chess import PIECES,attack_union
         self.app.open_mixed()
-        p=self.app.mixed_window.panel
+        p=self.app.mixed
         p.mode_var.set(MIXED_MODE);p.n_var.set('8');p.new_game()
         self.assertFalse(p.preparing)
         g=p.game;original=g.current;preview=g.next_piece
@@ -210,9 +215,9 @@ class GuiTests(unittest.TestCase):
         from nqueens.core.bitmask import BitmaskSolver
         from nqueens.ui.symmetry_window import SymmetryWindow
         self.app.open_mixed()
-        p=self.app.mixed_window.panel
+        p=self.app.mixed
         p._begin(MixedPuzzle(8,123))
-        code=p.problem_var.get()
+        puzzle=p.game.puzzle
         p.show_hint()
         self.assertTrue(p.board.find_withtag('hint'))
         self.assertEqual(p.game.hints_used,1)
@@ -220,7 +225,7 @@ class GuiTests(unittest.TestCase):
         before=dict(p.game.pieces);preview=p.game.next_piece
         p.stop();p.load_mixed()
         self.assertEqual(p.game.pieces,before);self.assertEqual(p.game.next_piece,preview)
-        self.assertEqual(p.problem_var.get(),code)
+        self.assertEqual(p.game.puzzle,puzzle)
         p.stop()
         answers=[e.board for e in BitmaskSolver(8).steps() if e.kind=='solution']
         w=SymmetryWindow(self.app,answers,True,[-1]*8)
@@ -228,25 +233,72 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(len(w.table.get_children()),12)
         w.close()
 
-    def test_mixed_window_separation_lifecycle_and_guard(self):
+    def test_mixed_page_navigation_and_guard(self):
         a=self.app
         self.assertFalse(hasattr(a.play, 'save_button'))
         self.assertFalse(hasattr(a.play, 'hint_button'))
-        self.assertNotIn('혼합', ' '.join(a.play.mode_input['values']))
-        a.mixed_button.invoke()
-        w=a.mixed_window
-        a.open_mixed()
-        self.assertIs(a.mixed_window,w)
-        p=w.panel
+        self.assertEqual(len(a.tabs.tabs()),4)
+        self.assertEqual(len(a.navigation_buttons),4)
+        a.deiconify();a.update()
+        play_nav=a.navigation_buttons[2]
+        self.assertIs(play_nav.master,a.mixed_button.master)
+        self.assertEqual(a.mixed_button.winfo_x()-(play_nav.winfo_x()+play_nav.winfo_width()),6)
+        a.mixed_button.invoke();a.update()
+        self.assertEqual(a.tabs.select(),str(a.mixed))
+        self.assertFalse(any(isinstance(w,tk.Toplevel) for w in a.winfo_children()))
+        p=a.mixed
         p.new_game()
         self.assertTrue(a.play_busy())
         self.assertTrue(a.play.other_work())
         self.assertFalse(p.other_work())
-        self.assertIsNone(a.play.game)
+        before=p.game
+        a.navigation_buttons[2].invoke();a.update()
+        self.assertEqual(a.tabs.select(),str(a.play))
+        a.mixed_button.invoke();a.update()
+        self.assertIs(p.game,before)
         p.stop()
-        w.close()
-        self.assertIsNone(a.mixed_window)
-        self.assertIsNone(p.clock_id)
-        a.open_mixed()
-        self.assertIsNone(a.mixed_window.panel.game)
-        a.mixed_window.close()
+
+    def test_algorithm_popup_apply_cancel_and_search(self):
+        a=self.app
+        a.algorithm_select.invoke()
+        popup=a.algorithm_popup
+        self.assertEqual(len(popup.buttons),7)
+        popup.choice.set('bitmask');popup.close()
+        self.assertEqual(a.algorithm.get(),'standard')
+        a.algorithm_select.invoke()
+        popup=a.algorithm_popup
+        popup.choice.set('bitmask');popup.apply()
+        self.assertIsNone(a.algorithm_popup)
+        self.assertEqual(a.algorithm.get(),'bitmask')
+        self.assertIn('비트마스크',a.algorithm_title.get())
+        a.n_var.set('4');a.mode.set('fast');a.start()
+        self.pump(lambda:a.session.state=='completed')
+        self.assertEqual(len(a.session.solutions),2)
+
+    def test_sidebar_mousewheel_over_child_and_outside(self):
+        from tkinter import ttk
+        from nqueens.ui.scroll_frame import ScrollFrame
+        from types import SimpleNamespace
+        a=self.app
+        window=tk.Toplevel(a)
+        window.geometry('500x300')
+        panel=ScrollFrame(window,width=320)
+        panel.pack(side='right',fill='y')
+        label=ttk.Label(panel.content,text='설명\n'*100)
+        label.pack()
+        outside=ttk.Label(window,text='바깥 영역')
+        outside.pack(side='left')
+        a.update()
+        event=SimpleNamespace(x_root=label.winfo_rootx()+5,y_root=label.winfo_rooty()+5,
+                              delta=-120,num=0,state=0)
+        self.assertEqual(panel.canvas.yview()[0],0)
+        label.event_generate('<MouseWheel>',delta=-120,rootx=event.x_root,rooty=event.y_root)
+        a.update()
+        self.assertGreater(panel.canvas.yview()[0],0)
+        position=panel.canvas.yview()
+        event.x_root=outside.winfo_rootx()+2;event.y_root=outside.winfo_rooty()+2
+        panel._on_mousewheel(event)
+        self.assertEqual(panel.canvas.yview(),position)
+        panel.destroy()
+        self.assertFalse(panel._wheel_bindings)
+        window.destroy()

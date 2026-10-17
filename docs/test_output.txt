@@ -19,6 +19,7 @@ test_input_validation (test_game.GameTests.test_input_validation) ... ok
 test_no_play_after_reveal_or_stop (test_game.GameTests.test_no_play_after_reveal_or_stop) ... ok
 test_weighted_optimum_and_reveal (test_game.GameTests.test_weighted_optimum_and_reveal) ... ok
 test_weighted_suboptimal_is_valid_completion (test_game.GameTests.test_weighted_suboptimal_is_valid_completion) ... ok
+test_algorithm_popup_apply_cancel_and_search (test_gui.GuiTests.test_algorithm_popup_apply_cancel_and_search) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_algorithms_on_search_tab (test_gui.GuiTests.test_algorithms_on_search_tab) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_cancel_preparation (test_gui.GuiTests.test_cancel_preparation) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_controls (test_gui.GuiTests.test_controls) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
@@ -26,9 +27,10 @@ test_experiment_prediction (test_gui.GuiTests.test_experiment_prediction) ... sk
 test_invalid_input (test_gui.GuiTests.test_invalid_input) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_invalid_n_does_not_damage_initial_board (test_gui.GuiTests.test_invalid_n_does_not_damage_initial_board) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_min_conflicts_status_and_export (test_gui.GuiTests.test_min_conflicts_status_and_export) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_mixed_page_navigation_and_guard (test_gui.GuiTests.test_mixed_page_navigation_and_guard) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_mixed_paths_score_undo_and_retry (test_gui.GuiTests.test_mixed_paths_score_undo_and_retry) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
-test_mixed_window_separation_lifecycle_and_guard (test_gui.GuiTests.test_mixed_window_separation_lifecycle_and_guard) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_play_generation_coop_and_stop (test_gui.GuiTests.test_play_generation_coop_and_stop) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_sidebar_mousewheel_over_child_and_outside (test_gui.GuiTests.test_sidebar_mousewheel_over_child_and_outside) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_six_modes_and_comparison_graph (test_gui.GuiTests.test_six_modes_and_comparison_graph) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_stop_chooses_current_solution (test_gui.GuiTests.test_stop_chooses_current_solution) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
 test_v3_save_hint_problem_and_symmetry (test_gui.GuiTests.test_v3_save_hint_problem_and_symmetry) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
@@ -85,6 +87,6 @@ test_save_restart_preserves_preview_history_and_next_draw (test_v3.MixedPersiste
 test_stopped_load_resumes_and_completed_stays_finished (test_v3.MixedPersistenceTests.test_stopped_load_resumes_and_completed_stays_finished) ... ok
 
 ----------------------------------------------------------------------
-Ran 85 tests in 6.455s
+Ran 87 tests in 6.701s
 
-OK (skipped=13)
+OK (skipped=15)

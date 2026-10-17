@@ -2,7 +2,7 @@ import tkinter as tk
 
 class Board(tk.Canvas):
     def __init__(self, master):
-        super().__init__(master, background='#f4f6fa', highlightthickness=0,
+        super().__init__(master, background='#f5f8fc', highlightthickness=0,
                          width=560, height=560)
         self.n = 8
         self.board = (-1,) * 8
@@ -24,7 +24,7 @@ class Board(tk.Canvas):
         for r in range(self.n):
             for c in range(self.n):
                 x, y = left + c * cell, top + r * cell
-                color = '#e4eaf2' if (r + c) % 2 == 0 else '#9bacc4'
+                color = '#e9f0f8' if (r + c) % 2 == 0 else '#a8bdd6'
                 if self.event and self.event.kind in ('select_row', 'dead_end') and r == self.event.row:
                     color = '#b9dfd2' if self.event.kind == 'select_row' else '#ed9292'
                 if self.event and (r, c) == (self.event.row, self.event.col):
@@ -36,5 +36,5 @@ class Board(tk.Canvas):
                                      y + cell*.82, fill='#233c64', outline='')
                     self.create_text(x + cell/2, y + cell/2, text='Q', fill='white',
                                      font=('Arial', max(10, int(cell*.32)), 'bold'))
-            self.create_text(left - 16, top + (r+.5)*cell, text=str(r+1), fill='#334155')
-            self.create_text(left + (r+.5)*cell, top - 16, text=str(r+1), fill='#334155')
+            self.create_text(left - 16, top + (r+.5)*cell, text=str(r+1), fill='#334155', font=('Arial', 11, 'bold'))
+            self.create_text(left + (r+.5)*cell, top - 16, text=str(r+1), fill='#334155', font=('Arial', 11, 'bold'))
