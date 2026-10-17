@@ -5,6 +5,7 @@ from .row_column_skip import RowColumnSkipSolver
 from .diagonal_skip import DiagonalSkipSolver
 from .min_conflicts import MinConflictsSolver
 from .mrv import MRVSolver
+from .bitmask import BitmaskSolver
 
 ALGORITHMS = {
     'standard': ('기존', Solver),
@@ -13,6 +14,7 @@ ALGORITHMS = {
     'diagonal_skip': ('행·열·대각선 생략', DiagonalSkipSolver),
     'min_conflicts': ('최소 충돌 탐색', MinConflictsSolver),
     'mrv': ('최소 후보 행 우선 (MRV)', MRVSolver),
+    'bitmask': ('비트마스크 백트래킹', BitmaskSolver),
 }
 
 

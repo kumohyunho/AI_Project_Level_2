@@ -3,6 +3,13 @@ from dataclasses import dataclass
 import random
 from .chess import PIECES, attacks, attack_union
 
+def legal_cells_for(pieces,n,kind):
+    occupied = set(pieces)
+    attacked = attack_union(pieces,n)
+    return frozenset((r,c) for r in range(n) for c in range(n)
+                     if (r,c) not in occupied and (r,c) not in attacked
+                     and not attacks(kind,r,c,n).intersection(occupied))
+
 MIXED_MODE = '혼합 체스말 · 점수 퍼즐'
 
 @dataclass(frozen=True)
@@ -18,7 +25,7 @@ class MixedGame:
         self.rng = random.Random(puzzle.seed)
         self.pieces = {}
         self.history = []
-        self.moves = self.corrections = 0
+        self.moves = self.corrections = self.hints_used = 0
         self.state = 'playing'
         self.current = self.rng.choice(tuple(PIECES))
         self.next_piece = self.rng.choice(tuple(PIECES))
@@ -28,17 +35,7 @@ class MixedGame:
         return sum(PIECES[k][2] for k in self.pieces.values())
 
     def legal_cells(self,kind=None):
-        kind = self.current if kind is None else kind
-        occupied = set(self.pieces)
-        attacked = attack_union(self.pieces,self.puzzle.n)
-        legal = set()
-        for r in range(self.puzzle.n):
-            for c in range(self.puzzle.n):
-                if (r,c) in occupied or (r,c) in attacked: continue
-                candidate = attacks(kind,r,c,self.puzzle.n)
-                if not candidate.intersection(occupied):
-                    legal.add((r,c))
-        return frozenset(legal)
+        return legal_cells_for(self.pieces,self.puzzle.n,self.current if kind is None else kind)
 
     def click(self,row,col):
         if self.state != 'playing': raise ValueError('플레이가 종료되었습니다. 되돌리기 또는 재도전을 선택하세요.')

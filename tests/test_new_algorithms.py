@@ -4,7 +4,7 @@ from nqueens.core.registry import ALGORITHMS, make_solver
 from nqueens.core.candidates import safe_mask
 from nqueens.analysis.comparison import compare_n
 
-NEW = ('diagonal_skip','mrv')
+NEW = ('diagonal_skip','mrv','bitmask')
 ALL_MODES = tuple(k for k in ALGORITHMS if k != 'min_conflicts')
 def solutions(mode,n,initial=None):
     s=make_solver(mode,n,initial)
@@ -49,12 +49,12 @@ class NewAlgorithmTests(unittest.TestCase):
 class ComparisonTests(unittest.TestCase):
     def test_counts_and_timings(self):
         rows=compare_n(ALL_MODES,5,threading.Event(),3)
-        self.assertEqual(len(rows),5)
+        self.assertEqual(len(rows),6)
         for row in rows:
             self.assertEqual(row['count'],10)
             self.assertLessEqual(row['min_seconds'],row['seconds'])
             self.assertLessEqual(row['seconds'],row['max_seconds'])
-            self.assertEqual(row['placements'],row['backtracks'])
+            self.assertEqual(row['valid_placements'],row['backtracks'])
         self.assertGreater(rows[0]['attempts'],rows[3]['attempts'])
 
     def test_cancel_before_and_during(self):

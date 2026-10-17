@@ -7,8 +7,10 @@ from tkinter import ttk, messagebox, filedialog
 from time import perf_counter
 from .board import Board
 from .play import PlayPanel
+from .mixed_window import MixedWindow
 from .comparison_window import ComparisonWindow
 from .scroll_frame import ScrollFrame
+from .symmetry_window import SymmetryWindow
 from ..core.registry import ALGORITHMS
 from ..core.candidates import safe_mask
 from ..core.selection import closest_solution, matching_queens
@@ -26,6 +28,7 @@ class App(tk.Tk):
         self.last_nonempty_board = None
         self.initial_board = [-1] * 8
         self.comparison_window = None
+        self.mixed_window = None
         self.session = None
         self.solution_index = 0
         self.started_at = 0
@@ -87,6 +90,22 @@ class App(tk.Tk):
         self._experiment_ui()
         self.play = PlayPanel(self.tabs, self)
         self.tabs.add(self.play, text="  플레이 · 확장 모드  ")
+        self.mixed_button = ttk.Button(self.tabs, text='혼합 체스말 · 새 창', command=self.open_mixed)
+        self.mixed_button.place(relx=1.0, x=-6, y=0, anchor='ne')
+
+
+    def play_busy(self, exclude=None):
+        panels = [self.play]
+        if self.mixed_window is not None:
+            panels.append(self.mixed_window.panel)
+        return any(p is not exclude and p.busy() for p in panels)
+
+    def open_mixed(self):
+        if self.mixed_window is None:
+            self.mixed_window = MixedWindow(self)
+        self.mixed_window.deiconify()
+        self.mixed_window.lift()
+        self.mixed_window.focus_set()
 
     def _search_ui(self):
         algorithms = ttk.Frame(self.search_tab)
@@ -158,6 +177,8 @@ class App(tk.Tk):
         self.jump_button.pack(side='left', padx=5)
         self.export_button = ttk.Button(side, text='찾은 해 전체 CSV 저장', command=self.export_solutions)
         self.export_button.pack(anchor='w', pady=4)
+        self.symmetry_button = ttk.Button(side,text='대칭 해 묶어 보기',command=self.open_symmetry)
+        self.symmetry_button.pack(anchor='w',pady=4)
         self.coordinates = tk.StringVar()
         ttk.Label(side, textvariable=self.coordinates, wraplength=270).pack(anchor='w', pady=10)
 
@@ -223,6 +244,7 @@ class App(tk.Tk):
             'row_column_skip': '행열 생략: 점유 행 생략 + 사용 중인 열 제외. 남은 후보의 대각선을 검사합니다.',
             'diagonal_skip': '행·열·대각선 생략: 공격받는 칸을 후보에서 제외하고 안전한 칸만 배치합니다.',
             'min_conflicts': '최소 충돌: 행마다 퀸을 임의 배치한 뒤 충돌이 적은 열로 이동합니다. 해 하나를 찾으면 종료하며, 한도 내 미발견은 해 없음의 증명이 아닙니다. 초기 퀸은 고정합니다.',
+            'bitmask': '비트마스크: 사용 열과 대각선 공격 상태를 누적·이동하며 안전 후보만 탐색합니다. 모든 해를 구합니다.',
             'mrv': '최소 후보 행 우선: 남은 행 중 안전한 칸이 가장 적은 행부터 탐색합니다. 동점은 위쪽 행 우선입니다.'
         }
         self.algorithm_help.set(descriptions[self.algorithm.get()])
@@ -264,7 +286,7 @@ class App(tk.Tk):
         state = self.session.state if self.session else 'idle'
         def enable(widget, yes):
             widget.configure(state='normal' if yes else 'disabled')
-        enable(self.start_button, not busy and not self.experiment_running and not self.play.busy() and not self.comparison_busy())
+        enable(self.start_button, not busy and not self.experiment_running and not self.play_busy() and not self.comparison_busy())
         enable(self.n_input, not busy and not self.experiment_running)
         for button in self.algorithm_buttons:
             enable(button, not busy)
@@ -273,9 +295,9 @@ class App(tk.Tk):
         enable(self.step_button, state == 'paused')
         enable(self.stop_button, busy)
         available = bool(self.session and self.session.solutions) and state != 'running'
-        for widget in (self.prev_button, self.next_button, self.jump_button, self.export_button):
+        for widget in (self.prev_button, self.next_button, self.jump_button, self.export_button, self.symmetry_button):
             enable(widget, available)
-        enable(self.bench_button, not busy and not self.experiment_running and not self.play.busy() and not self.comparison_busy())
+        enable(self.bench_button, not busy and not self.experiment_running and not self.play_busy() and not self.comparison_busy())
         enable(self.bench_stop, self.experiment_running)
         enable(self.bench_export, bool(self.rows) and not self.experiment_running)
         self.bench_input.configure(state='disabled' if self.experiment_running else 'readonly')
@@ -300,11 +322,12 @@ class App(tk.Tk):
         if hasattr(s, 'outcome'):
             prefix = '발견한 해 (최대 1개)'
             extra = f'충돌 쌍: {s.conflicts} / 이동: {s.moves}\n재시작: {s.restarts} / 최대 시도: {s.max_restarts}'
-        placement_label = '배치·이동' if hasattr(s,'outcome') else '유효 배치'
-        self.stats.set(f'{extra}\n{prefix}: {s.count:,}\n배치 검사: {s.attempts:,}\n{placement_label}: {s.placements:,}\n백트래킹: {s.backtracks:,}\n누적 계산: {self.session.compute_seconds:.4f}초\n진행 경과: {elapsed:.2f}초\n(경과에는 대기·일시정지 포함)')
+        operations = (f'초기 퀸 배치: {s.placements-s.moves:,}\n최소 충돌 이동: {s.moves:,}' if hasattr(s,'outcome')
+                      else f'유효 배치: {s.placements:,}\n백트래킹: {s.backtracks:,}')
+        self.stats.set(f'{extra}\n{prefix}: {s.count:,}\n배치 검사: {s.attempts:,}\n{operations}\n누적 계산: {self.session.compute_seconds:.4f}초\n진행 경과: {elapsed:.2f}초\n(경과에는 대기·일시정지 포함)')
 
     def start(self):
-        if self.busy() or self.experiment_running or self.play.busy() or self.comparison_busy():
+        if self.busy() or self.experiment_running or self.play_busy() or self.comparison_busy():
             return
         try:
             n = int(self.n_var.get())
@@ -362,7 +385,7 @@ class App(tk.Tk):
             if any(c >= 0 for c in event.board):
                 self.last_nonempty_board = event.board
         descriptions = {'try':'배치 시도', 'reject':'충돌 → 가지치기', 'place':'퀸 배치',
-                        'remove':'퀸 제거 → 백트래킹', 'solution':'유효한 해 발견', 'done':'탐색 완료', 'skip':'퀸 있음 → 남은 칸 생략, 다음 행으로', 'occupied':'퀸이 있는 행 · 이 칸 확인 후 다음 칸으로', 'skip_columns':'퀸이 있는 열을 후보에서 제외', 'skip_diagonals':'대각선 공격 칸 제외', 'initialize':'행마다 임의 배치 · 충돌 허용', 'restart':'무작위 재시작', 'select_conflict':'충돌하는 퀸 선택', 'move':'최소 충돌 열로 이동', 'select_row':'후보가 가장 적은 행 선택', 'dead_end':'후보 없음 → 이 분기 종료'}
+                        'remove':'퀸 제거 → 백트래킹', 'solution':'유효한 해 발견', 'done':'탐색 완료', 'skip':'퀸 있음 → 남은 칸 생략, 다음 행으로', 'occupied':'퀸이 있는 행 · 이 칸 확인 후 다음 칸으로', 'skip_columns':'퀸이 있는 열을 후보에서 제외', 'skip_diagonals':'대각선 공격 칸 제외', 'mask':'누적 비트마스크로 안전 후보 계산', 'initialize':'행마다 임의 배치 · 충돌 허용', 'restart':'무작위 재시작', 'select_conflict':'충돌하는 퀸 선택', 'move':'최소 충돌 열로 이동', 'select_row':'후보가 가장 적은 행 선택', 'dead_end':'후보 없음 → 이 분기 종료'}
         if event.kind == 'skip_columns':
             used = ', '.join(str(c+1) for c in sorted(c for c in event.board if c >= 0))
             position = f' · {event.row+1}행에서 {used}열 생략'
@@ -452,6 +475,11 @@ class App(tk.Tk):
         self.coordinates.set('')
         self._sync()
 
+    def open_symmetry(self):
+        if self.session and self.session.solutions and self.session.state != 'running':
+            complete = self.session.state == 'completed' and getattr(self.session.solver,'exhaustive',True)
+            SymmetryWindow(self,tuple(self.session.solutions),complete,tuple(self.initial_board))
+
     def navigate(self, delta):
         if self.session and self.session.solutions and self.session.state != 'running':
             self.solution_index = (self.solution_index + delta) % len(self.session.solutions)
@@ -505,7 +533,7 @@ class App(tk.Tk):
               for i, sol in enumerate(s.solutions)])
 
     def start_experiment(self):
-        if self.busy() or self.experiment_running or self.play.busy() or self.comparison_busy():
+        if self.busy() or self.experiment_running or self.play_busy() or self.comparison_busy():
             return
         maximum = int(self.bench_max.get())
         self.rows.clear()
@@ -587,17 +615,19 @@ class App(tk.Tk):
             '5. 성능 탭에서 작은 N 측정 후 큰 N 예측\n\n'
             'N=2,3은 해가 없습니다. 회전·반사도 서로 다른 해로 셉니다.\n'
             '최소 충돌은 해 하나를 찾는 지역 탐색입니다. 한도 미발견은 해 없음의 증명이 아닙니다.\n'
-            '탐색 탭에서 6가지 알고리즘을 선택하고 초기 퀸을 클릭 배치합니다.\n'
+            '탐색 탭에서 7가지 알고리즘을 선택하고 초기 퀸을 클릭 배치합니다.\n'
             '확장 모드는 플레이 탭에서 선택합니다. 칸 클릭으로 배치합니다.\n'
             '누적 계산 시간은 탐색 진행 및 해 저장 구간의 합입니다.\n'
             '성능 비교 메뉴에서 실제 측정값과 그래프를 확인하세요.', parent=self)
 
     def close(self):
-        if (self.busy() or self.experiment_running or self.play.busy() or self.comparison_busy()) and not messagebox.askyesno(
+        if (self.busy() or self.experiment_running or self.play_busy() or self.comparison_busy()) and not messagebox.askyesno(
                 '종료', '진행 중인 작업을 중단하고 종료할까요?', parent=self):
             return
         self.closing = True
         self.play.shutdown()
+        if self.mixed_window:
+            self.mixed_window.panel.shutdown()
         if self.comparison_window:
             self.comparison_window.shutdown()
         self.cancel_experiment.set()

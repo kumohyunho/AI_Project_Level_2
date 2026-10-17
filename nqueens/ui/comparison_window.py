@@ -8,11 +8,12 @@ from tkinter import ttk, messagebox, filedialog
 from ..core.registry import ALGORITHMS
 from ..analysis.comparison import compare_n
 
-METRICS = {'실행 시간 (초)':'seconds','후보 칸 확인':'attempts','배치·이동 횟수':'placements',
+METRICS = {'실행 시간 (초)':'seconds','후보 칸 확인':'attempts','유효 배치 (완전탐색)':'valid_placements',
+           '초기 퀸 배치 (최소 충돌)':'initial_assignments','퀸 이동 (최소 충돌)':'moves','백트래킹 (완전탐색)':'backtracks',
            '후보 집합 계산':'domain_checks','발생 이벤트 수':'events'}
-SCOPES = {'첫 해 찾기 (6종)':'first', '모든 해 탐색 (5종)':'all'}
+SCOPES = {'첫 해 찾기 (7종)':'first', '모든 해 탐색 (6종)':'all'}
 
-COLORS = ['#3467ad','#d46b20','#23836e','#a34591','#9a7926','#6456bf']
+COLORS = ['#3467ad','#d46b20','#23836e','#a34591','#9a7926','#6456bf','#b73850']
 
 class ComparisonWindow(tk.Toplevel):
     def __init__(self,host):
@@ -50,7 +51,7 @@ class ComparisonWindow(tk.Toplevel):
         scope_row = ttk.Frame(top)
         scope_row.pack(fill='x')
         ttk.Label(scope_row,text='비교 목표').pack(side='left')
-        self.scope = tk.StringVar(value='첫 해 찾기 (6종)')
+        self.scope = tk.StringVar(value='첫 해 찾기 (7종)')
         self.scope_input = ttk.Combobox(scope_row,textvariable=self.scope,values=list(SCOPES),state='readonly',width=24)
         self.scope_input.pack(side='left',padx=8)
         self.scope_input.bind('<<ComboboxSelected>>',lambda _e:self._scope_changed())
@@ -91,8 +92,8 @@ class ComparisonWindow(tk.Toplevel):
         table_frame.pack(fill='x')
         keys = ('n','name','count','success','seconds','range','attempts','placements','domains')
         self.table = ttk.Treeview(table_frame,columns=keys,show='headings',height=6)
-        headers = ['N','알고리즘','해 중앙값','성공/반복','중앙값(초)','최소~최대(초)','후보 확인','배치·이동','후보집합 계산']
-        widths = [35,175,70,75,90,140,90,90,100]
+        headers = ['N','알고리즘','해 중앙값','성공/반복','중앙값(초)','최소~최대(초)','후보 확인','종류별 배치/이동','후보집합 계산']
+        widths = [35,155,70,75,90,120,80,165,90]
         for key,label,width in zip(keys,headers,widths):
             self.table.heading(key,text=label)
             self.table.column(key,width=width,anchor='center',minwidth=35)
@@ -100,8 +101,8 @@ class ComparisonWindow(tk.Toplevel):
         self.table.configure(yscrollcommand=scrollbar.set)
         self.table.pack(side='left',fill='x',expand=True)
         scrollbar.pack(side='right',fill='y')
-        ttk.Label(self,text='후보집합 계산은 해당 연산을 명시적으로 계수하는 알고리즘만 집계합니다(0이 계산 비용 없음이라는 뜻은 아님).\n'
-                  '중단하면 선택 알고리즘 모두의 반복 측정이 끝난 N까지만 유지합니다. 모든 수치는 반복 중앙값입니다. 최소 충돌은 반복별 다른 고정 시드를 사용합니다.',wraplength=1060).pack(anchor='w',padx=14,pady=10)
+        ttk.Label(self,text='시간·성공 횟수를 함께 비교하세요. 유효 배치는 안전한 퀸 추가, 초기 배치는 충돌을 허용한 무작위 배치, 이동은 최소 충돌 열 선택 횟수입니다.\n'
+                  '중단하면 선택 알고리즘 모두의 반복 측정이 끝난 N까지만 유지합니다. 해당 없는 통계는 —로 표시하며 그래프에서 제외합니다. 수치는 반복 중앙값입니다. 최소 충돌은 반복별 다른 고정 시드를 사용합니다.',wraplength=1060).pack(anchor='w',padx=14,pady=10)
 
     def _sync(self):
         self.start_button.configure(state='disabled' if self.running else 'normal')
@@ -123,7 +124,7 @@ class ComparisonWindow(tk.Toplevel):
 
     def start(self):
         if self.running: return
-        if self.host.busy() or self.host.play.busy() or self.host.experiment_running:
+        if self.host.busy() or self.host.play_busy() or self.host.experiment_running:
             messagebox.showinfo('작업 진행 중','기본 탐색·플레이·성능 실험을 먼저 종료하세요.',parent=self)
             return
         modes = tuple(k for k,v in self.selected.items() if v.get())
@@ -170,7 +171,7 @@ class ComparisonWindow(tk.Toplevel):
                     self.rows.extend(value)
                     for r in value:
                         self.table.insert('', 'end',values=(r['n'],r['label'],r['count'],f"{r['successes']}/{r['repeats']}",f"{r['seconds']:.6f}",
-                            f"{r['min_seconds']:.6f}~{r['max_seconds']:.6f}",r['attempts'],r['placements'],r['domain_checks']))
+                            f"{r['min_seconds']:.6f}~{r['max_seconds']:.6f}",r['attempts'],(f"초기 {r['initial_assignments']} / 이동 {r['moves']}" if r['family']=='local_search' else f"유효 {r['valid_placements']}"),r['domain_checks'] if r['domain_checks'] is not None else '—'))
                     self.draw()
                 elif kind in ('end','error'):
                     self.running = False
@@ -190,7 +191,10 @@ class ComparisonWindow(tk.Toplevel):
         metric = METRICS[self.metric.get()]
         logarithmic = self.logarithmic.get()
         transform = (lambda x:math.log10(max(x,1e-9))) if logarithmic else float
-        values = [transform(r[metric]) for r in self.rows]
+        values = [transform(r[metric]) for r in self.rows if r[metric] is not None]
+        if not values:
+            c.create_text(width/2,height/2,text='선택한 알고리즘에 해당하는 통계가 없습니다.',fill='#64748b')
+            return
         ymin,ymax = (min(values),max(values)) if logarithmic else (0,max(values))
         if ymax<=ymin: ymax=ymin+1
         else: ymax += (ymax-ymin)*.08
@@ -213,7 +217,7 @@ class ComparisonWindow(tk.Toplevel):
             c.create_text(x(n),bottom+14,text=str(n))
         c.create_text(right,bottom+14,text='N',anchor='w')
         for i,(mode,(label,_)) in enumerate(ALGORITHMS.items()):
-            rows = sorted((r for r in self.rows if r['algorithm']==mode),key=lambda r:r['n'])
+            rows = sorted((r for r in self.rows if r['algorithm']==mode and r[metric] is not None),key=lambda r:r['n'])
             if not rows: continue
             color = COLORS[i]
             points = [(x(r['n']),y(r[metric])) for r in rows]

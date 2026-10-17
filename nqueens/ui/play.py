@@ -9,8 +9,8 @@ from .play_board import PlayBoard
 from .scroll_frame import ScrollFrame
 from ..game.mixed import MixedGame, MixedPuzzle, MIXED_MODE
 from ..game.chess import PIECES
-
-PLAY_MODES = {**MODES, 'mixed':MIXED_MODE}
+from ..game.storage import MixedStore,problem_code,parse_problem
+from ..game.hints import recommend_move
 
 RULES = {
  'mixed': '무작위 말을 놓아 점수를 쌓으세요. 서로 공격하는 배치는 금지하고 빈칸의 경로 교차는 허용합니다. 현재 말을 놓을 곳이 없으면 종료합니다. 폰은 위쪽 대각선만 공격하며 승격은 없습니다.',
@@ -21,9 +21,13 @@ RULES = {
  'coop': '사용자(파랑)와 AI(초록)가 번갈아 빈 행에 배치합니다. 완성 불가능한 수는 취소됩니다. 되돌리기는 사용자+AI 한 턴을 복구합니다.'}
 
 class PlayPanel(ttk.Frame):
-    def __init__(self, master, host):
+    def __init__(self, master, host, *, mixed_only=False):
         super().__init__(master,padding=12)
         self.host = host
+        self.mixed_only = mixed_only
+        self.available_modes = {"mixed": MIXED_MODE} if mixed_only else MODES
+        self.store = MixedStore()
+        self.best_scores = {"solo":0,"hint":0}
         self.game = None
         self.preparation = None
         self.preparing = False
@@ -39,8 +43,8 @@ class PlayPanel(ttk.Frame):
         controls = ttk.Frame(self)
         controls.pack(fill='x')
         ttk.Label(controls,text='확장 모드').pack(side='left')
-        self.mode_var = tk.StringVar(value=MODES['challenge'])
-        self.mode_input = ttk.Combobox(controls,textvariable=self.mode_var,values=list(PLAY_MODES.values()),state='readonly',width=25)
+        self.mode_var = tk.StringVar(value=MIXED_MODE if self.mixed_only else MODES['challenge'])
+        self.mode_input = ttk.Combobox(controls,textvariable=self.mode_var,values=list(self.available_modes.values()),state='readonly',width=25)
         self.mode_input.pack(side='left',padx=8)
         ttk.Label(controls,text='N').pack(side='left')
         self.n_var = tk.StringVar(value='8')
@@ -52,6 +56,18 @@ class PlayPanel(ttk.Frame):
         self.retry_button.pack(side='left',padx=8)
         self.stop_button = ttk.Button(controls,text='플레이 중단',command=self.stop)
         self.stop_button.pack(side='left')
+        self.problem_var = tk.StringVar()
+        if self.mixed_only:
+            mixed_controls = ttk.Frame(self)
+            mixed_controls.pack(fill='x',pady=(8,0))
+            ttk.Label(mixed_controls,text='혼합 문제 번호').pack(side='left')
+            ttk.Entry(mixed_controls,textvariable=self.problem_var,width=27).pack(side='left',padx=6)
+            ttk.Button(mixed_controls,text='번호로 시작',command=self.start_problem).pack(side='left')
+            ttk.Button(mixed_controls,text='번호 복사',command=self.copy_problem).pack(side='left',padx=4)
+            self.save_button = ttk.Button(mixed_controls,text='혼합 저장',command=self.save_mixed)
+            self.save_button.pack(side='left',padx=4)
+            self.load_button = ttk.Button(mixed_controls,text='혼합 이어하기',command=self.load_mixed)
+            self.load_button.pack(side='left',padx=4)
         self.rule_var = tk.StringVar(value='모드와 N을 선택한 뒤 새 문제를 시작하세요.')
         ttk.Label(self,textvariable=self.rule_var,wraplength=1030).pack(anchor='w',pady=10)
         body = ttk.Frame(self)
@@ -64,22 +80,93 @@ class PlayPanel(ttk.Frame):
         self.status = tk.StringVar(value='시작 대기')
         ttk.Label(side,textvariable=self.status,wraplength=275,font=('맑은 고딕',12,'bold')).pack(anchor='w',pady=(0,12))
         self.piece_preview = tk.StringVar()
-        ttk.Label(side,textvariable=self.piece_preview,wraplength=275,font=('맑은 고딕',13,'bold'),foreground='#233c64').pack(anchor='w',pady=(0,10))
+        if self.mixed_only:
+            ttk.Label(side,textvariable=self.piece_preview,wraplength=275,font=('맑은 고딕',13,'bold'),foreground='#233c64').pack(anchor='w',pady=(0,10))
         self.stats = tk.StringVar()
         ttk.Label(side,textvariable=self.stats,wraplength=275).pack(anchor='w')
         ttk.Separator(side).pack(fill='x',pady=12)
         self.undo_button = ttk.Button(side,text='되돌리기',command=self.undo)
         self.undo_button.pack(fill='x',pady=3)
         self.reveal_button = ttk.Button(side,text='유사한 정답 보기 (점수 제외)',command=self.reveal)
-        self.reveal_button.pack(fill='x',pady=3)
+        if not self.mixed_only:
+            self.reveal_button.pack(fill='x',pady=3)
         self.paths_var = tk.BooleanVar(value=False)
         self.paths_button = ttk.Checkbutton(side,text='체스말 경로 표시',variable=self.paths_var,command=self.toggle_paths)
         self.paths_button.pack(fill='x',pady=5)
         ttk.Label(side,text='주황: 공격 범위 (중복 칠하기 없음)\n초록 테두리: 새 말을 추가할 수 있는 칸',wraplength=275).pack(anchor='w')
+        if self.mixed_only:
+            self.hint_button = ttk.Button(side,text='혼합 배치 힌트',command=self.show_hint)
+            self.hint_button.pack(fill='x',pady=5)
+        self.hint_text = tk.StringVar(value='초록 테두리는 현재 배치 가능 위치이며 이후 완성·고득점을 보장하지 않습니다.')
+        if self.mixed_only:
+            ttk.Label(side,textvariable=self.hint_text,wraplength=275,foreground='#7c469c').pack(anchor='w')
+        self.storage_notice = tk.StringVar()
+        if self.mixed_only:
+            ttk.Label(side,textvariable=self.storage_notice,wraplength=275,foreground='#9a3412').pack(anchor='w',pady=4)
         self.result = tk.StringVar()
         ttk.Label(side,textvariable=self.result,wraplength=275,foreground='#176c56').pack(anchor='w',pady=10)
         self.instructions = tk.StringVar()
         ttk.Label(side,textvariable=self.instructions,wraplength=275).pack(anchor='w',pady=5)
+
+    def other_work(self):
+        return (self.host.busy() or self.host.experiment_running or self.host.comparison_busy()
+                or self.host.play_busy(exclude=self))
+
+    def start_problem(self):
+        if self.other_work():
+            messagebox.showinfo('작업 진행 중','다른 탐색이나 측정을 종료하세요.',parent=self);return
+        try:puzzle=parse_problem(self.problem_var.get())
+        except ValueError as exc:messagebox.showerror('문제 번호',str(exc),parent=self);return
+        if self.busy() and not messagebox.askyesno('문제 변경','현재 플레이를 끝내고 입력한 문제를 시작할까요?',parent=self):return
+        self.shutdown()
+        self.mode_var.set(MIXED_MODE);self.n_var.set(str(puzzle.n))
+        self._begin(puzzle)
+
+    def copy_problem(self):
+        if not self.game or self.game.puzzle.mode!='mixed':return
+        self.clipboard_clear();self.clipboard_append(problem_code(self.game.puzzle))
+        self.status.set('현재 혼합 문제 번호를 복사했습니다.')
+
+    def save_mixed(self):
+        if not self.game or self.game.puzzle.mode!='mixed' or self.preparing:return
+        elapsed=perf_counter()-self.started if self.game.state=='playing' else self.elapsed
+        try:self.store.save(self.game,elapsed)
+        except (OSError,ValueError) as exc:
+            messagebox.showerror('저장 실패',str(exc),parent=self);return
+        self.storage_notice.set(f'저장 완료: {self.store.save_path}')
+        self.refresh()
+
+    def load_mixed(self):
+        if self.other_work():
+            messagebox.showinfo('작업 진행 중','다른 탐색이나 측정을 종료하세요.',parent=self);return
+        try:game,elapsed=self.store.load()
+        except (OSError,ValueError) as exc:
+            messagebox.showerror('이어하기 실패',str(exc),parent=self);return
+        if self.busy() and not messagebox.askyesno('이어하기','현재 플레이를 끝내고 저장한 상태를 불러올까요?',parent=self):return
+        self.shutdown()
+        self.mode_var.set(MIXED_MODE);self.n_var.set(str(game.puzzle.n))
+        self._begin(game.puzzle,game,elapsed)
+        self.status.set('저장 상태 복원 · 종료된 문제입니다.' if game.state=='completed' else '저장 상태 복원 · 이어서 배치하세요.')
+
+    def record_best(self):
+        if not self.game or self.game.puzzle.mode!='mixed':return
+        try:self.best_scores=self.store.record(self.game)
+        except (OSError,ValueError) as exc:self.storage_notice.set(f'최고 기록 저장 실패: {exc}')
+
+    def show_hint(self):
+        if not self.game or self.game.puzzle.mode!='mixed' or self.game.state!='playing' or self.other_work():return
+        suggestion=recommend_move(self.game)
+        if suggestion is None:return
+        self.game.hints_used+=1
+        self.board.hint_position=suggestion['position']
+        self.board.redraw()
+        r,c=suggestion['position']
+        self.hint_text.set(f'추천: {r+1}행 {c+1}열 (보라 원) / 배치 후 다음 말 후보 {suggestion["next_candidates"]}칸.\n다음 말 후보 수, 남은 비공격 빈칸 순으로 선택한 휴리스틱입니다. 최적 점수 보장 없음.')
+        self.refresh_stats()
+
+    def clear_hint(self):
+        self.board.hint_position=None
+        self.hint_text.set('초록 테두리는 현재 배치 가능 위치이며 이후 완성·고득점을 보장하지 않습니다.')
 
     def toggle_paths(self):
         self.board.paths_visible = self.paths_var.get()
@@ -98,11 +185,11 @@ class PlayPanel(ttk.Frame):
         self.preparation = None
 
     def new_game(self):
-        if self.host.busy() or self.host.experiment_running or self.host.comparison_busy():
+        if self.other_work():
             messagebox.showinfo('작업 진행 중','기본 탐색이나 성능 실험을 먼저 종료하세요.',parent=self)
             return
         if self.busy() and not messagebox.askyesno('새 문제','진행 중인 플레이를 끝내고 새 문제를 만들까요?',parent=self): return
-        mode = next(k for k,v in PLAY_MODES.items() if v == self.mode_var.get())
+        mode = next(k for k,v in self.available_modes.items() if v == self.mode_var.get())
         n = int(self.n_var.get())
         self.shutdown()
         self.game = None
@@ -138,10 +225,17 @@ class PlayPanel(ttk.Frame):
         self.preparing = False
         self._begin(puzzle)
 
-    def _begin(self,puzzle):
-        self.game = MixedGame(puzzle) if puzzle.mode == 'mixed' else Game(puzzle)
-        self.started = perf_counter()
-        self.elapsed = 0.0
+    def _begin(self,puzzle,game=None,elapsed=0.0):
+        self.game = game if game is not None else (MixedGame(puzzle) if puzzle.mode == 'mixed' else Game(puzzle))
+        self.started = perf_counter()-elapsed
+        self.elapsed = elapsed
+        self.clear_hint()
+        self.storage_notice.set('')
+        if puzzle.mode == 'mixed':
+            self.problem_var.set(problem_code(puzzle))
+            self.best_scores = {'solo':0,'hint':0}
+            try:self.best_scores=self.store.best(puzzle)
+            except (OSError,ValueError) as exc:self.storage_notice.set(f'최고 기록 읽기 실패: {exc}')
         self.result.set('')
         self.status.set('사용자 차례' if puzzle.mode == 'coop' else '퀸을 배치하세요.')
         self.rule_var.set(RULES[puzzle.mode])
@@ -161,7 +255,7 @@ class PlayPanel(ttk.Frame):
             self.clock_id = self.after(100,self._clock)
 
     def retry(self):
-        if not self.game or self.preparing or self.host.busy() or self.host.experiment_running or self.host.comparison_busy(): return
+        if not self.game or self.preparing or self.other_work(): return
         if self.busy() and not messagebox.askyesno('재도전','현재 플레이를 끝내고 같은 문제를 다시 시작할까요?',parent=self): return
         puzzle = self.game.puzzle
         self.shutdown()
@@ -173,6 +267,8 @@ class PlayPanel(ttk.Frame):
         except ValueError as exc:
             self.status.set(str(exc))
             return
+        self.clear_hint()
+        self.record_best()
         self.board.set_game(self.game)
         if self.game.state == 'completed':
             self._complete()
@@ -187,6 +283,8 @@ class PlayPanel(ttk.Frame):
         self.ai_id = None
         if not self.game or self.game.state != 'waiting_ai': return
         position = self.game.ai_move()
+        self.clear_hint()
+        self.record_best()
         self.board.set_game(self.game)
         if self.game.state == 'completed': self._complete()
         else: self.status.set(f'AI: {position[0]+1}행 {position[1]+1}열 배치 → 사용자 차례')
@@ -210,9 +308,10 @@ class PlayPanel(ttk.Frame):
         self.host._sync()
 
     def undo(self):
-        if self.host.busy() or self.host.experiment_running or self.host.comparison_busy(): return
+        if self.other_work(): return
         was_completed = bool(self.game and self.game.state == 'completed')
         if self.game and self.game.undo():
+            self.clear_hint()
             self.result.set('')
             if was_completed:
                 self.started = perf_counter()-self.elapsed
@@ -254,7 +353,7 @@ class PlayPanel(ttk.Frame):
             name,symbol,points = PIECES[g.current]
             next_name,next_symbol,next_points = PIECES[g.next_piece]
             self.piece_preview.set(f'현재 말: {name} ({symbol}) · {points}점\n다음 말: {next_name} ({next_symbol}) · {next_points}점')
-            self.stats.set(f'누적 점수: {g.points}점 / 배치: {len(g.pieces)}개\n현재 말의 가능 칸: {len(g.legal_cells())}개\n플레이 시간: {self.elapsed:.1f}초\n배치 조작: {g.moves}회 / 되돌리기: {g.corrections}회')
+            self.stats.set(f'같은 문제 최고: {self.best_scores["solo"]}점 (힌트 없음)\n힌트 사용 최고: {self.best_scores["hint"]}점 / 이번 힌트: {g.hints_used}회\n누적 점수: {g.points}점 / 배치: {len(g.pieces)}개\n현재 말의 가능 칸: {len(g.legal_cells())}개\n플레이 시간: {self.elapsed:.1f}초\n배치 조작: {g.moves}회 / 되돌리기: {g.corrections}회')
             return
         self.piece_preview.set('')
         text = f'N={p.n} / 배치: {sum(c >= 0 for c in g.board)}/{p.n}\n플레이 시간: {self.elapsed:.1f}초\n사용자 조작: {g.moves}회\n수정·되돌리기: {g.corrections}회'
@@ -264,6 +363,11 @@ class PlayPanel(ttk.Frame):
 
     def refresh(self):
         active = self.game and self.game.state == 'playing'
+        mixed = bool(self.game and self.game.puzzle.mode=='mixed')
+        if self.mixed_only:
+            self.save_button.configure(state='normal' if mixed and not self.preparing else 'disabled')
+            self.load_button.configure(state='disabled' if self.preparing else 'normal')
+            self.hint_button.configure(state='normal' if mixed and active else 'disabled')
         for widget in (self.mode_input,self.n_input): widget.configure(state='disabled' if self.preparing else 'readonly')
         self.new_button.configure(state='disabled' if self.preparing else 'normal')
         self.retry_button.configure(state='normal' if self.game and not self.preparing else 'disabled')

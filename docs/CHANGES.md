@@ -1,20 +1,16 @@
-# v2 변경 파일 (직전 v1 ZIP 대비)
+# v4 변경 파일 (v3 대비)
 
-전체 ZIP을 새 폴더에 풀거나 아래 파일을 덮어쓰세요.
-
-## 실행 코드 (필수)
-
-- nqueens/game/mixed.py
-- nqueens/ui/play.py
-
-## 설명서 및 검증 기록
-
+## 수정
 - README.md
-- docs/ALGORITHM.md
 - docs/CHANGES.md
 - docs/VALIDATION.md
 - docs/test_output.txt
+- nqueens/ui/app.py
+- nqueens/ui/comparison_window.py
+- nqueens/ui/play.py
 - tests/test_gui.py
-- tests/test_mixed.py
 
-이번에는 추가/삭제 실행 파일이 없습니다. 외부 패키지 설치가 필요하지 않습니다.
+## 추가
+- nqueens/ui/mixed_window.py
+
+삭제 파일 없음. 실행 관련 덮어쓰기는 nqueens/ui의 변경 3개와 추가 mixed_window.py가 필요합니다.

@@ -54,7 +54,7 @@ class MinConflictsTests(unittest.TestCase):
 
     def test_first_solution_comparison(self):
         rows=compare_n(ALGORITHMS,8,threading.Event(),3,scope='first')
-        self.assertEqual(len(rows),6)
+        self.assertEqual(len(rows),7)
         for r in rows:
             self.assertEqual(r['count'],1)
             self.assertEqual(r['successes'],3)

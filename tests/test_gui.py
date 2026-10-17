@@ -1,5 +1,7 @@
 """디스플레이가 있는 로컬 PC에서는 실제 Tk 창으로 동작 검사."""
 import time
+import os
+import tempfile
 import unittest
 from unittest.mock import patch
 import tkinter as tk
@@ -7,6 +9,10 @@ from nqueens.ui.app import App
 
 class GuiTests(unittest.TestCase):
     def setUp(self):
+        directory=tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        env=patch.dict(os.environ,{'NQUEENS_DATA_DIR':directory.name})
+        env.start();self.addCleanup(env.stop)
         try: self.app = App()
         except tk.TclError as exc: self.skipTest(f'GUI 디스플레이 미지원: {exc}')
         self.app.withdraw()
@@ -15,6 +21,7 @@ class GuiTests(unittest.TestCase):
     def tearDown(self):
         if hasattr(self,'app'):
             self.app.play.shutdown()
+            if self.app.mixed_window: self.app.mixed_window.panel.shutdown()
             if self.app.comparison_window: self.app.comparison_window.shutdown()
             self.app.cancel_experiment.set()
             if self.app.session: self.app.session.stop()
@@ -107,7 +114,7 @@ class GuiTests(unittest.TestCase):
             self.pump(lambda:a.session.state=='completed')
             self.assertEqual(len(a.session.solutions),count)
             self.assertEqual(a.board.board,(2,0,3,1))
-        self.assertEqual(len(a.play.mode_input['values']),6)
+        self.assertEqual(len(a.play.mode_input['values']),5)
 
     def test_invalid_n_does_not_damage_initial_board(self):
         a = self.app
@@ -134,7 +141,7 @@ class GuiTests(unittest.TestCase):
         from nqueens.core.registry import ALGORITHMS
         from nqueens.ui.comparison_window import METRICS
         a=self.app
-        self.assertEqual(len(a.algorithm_buttons),6)
+        self.assertEqual(len(a.algorithm_buttons),7)
         a.open_comparison()
         w=a.comparison_window
         w.maximum.set('4'); w.repeats.set('1')
@@ -164,7 +171,7 @@ class GuiTests(unittest.TestCase):
             self.assertIn('single_solution',save.call_args.args[0])
             self.assertEqual(save.call_args.args[2][0][0],'single_solution')
         a.open_comparison();w=a.comparison_window
-        w.scope.set('모든 해 탐색 (5종)');w._scope_changed()
+        w.scope.set('모든 해 탐색 (6종)');w._scope_changed()
         self.assertFalse(w.selected['min_conflicts'].get())
         self.assertEqual(str(w.check_by_mode['min_conflicts']['state']),'disabled')
         w.close()
@@ -172,7 +179,8 @@ class GuiTests(unittest.TestCase):
     def test_mixed_paths_score_undo_and_retry(self):
         from nqueens.game.mixed import MIXED_MODE
         from nqueens.game.chess import PIECES,attack_union
-        p=self.app.play
+        self.app.open_mixed()
+        p=self.app.mixed_window.panel
         p.mode_var.set(MIXED_MODE);p.n_var.set('8');p.new_game()
         self.assertFalse(p.preparing)
         g=p.game;original=g.current;preview=g.next_piece
@@ -196,3 +204,49 @@ class GuiTests(unittest.TestCase):
         p.paths_var.set(False);p.toggle_paths()
         self.assertFalse(p.board.find_withtag('attack'))
         p.stop()
+
+    def test_v3_save_hint_problem_and_symmetry(self):
+        from nqueens.game.mixed import MixedPuzzle
+        from nqueens.core.bitmask import BitmaskSolver
+        from nqueens.ui.symmetry_window import SymmetryWindow
+        self.app.open_mixed()
+        p=self.app.mixed_window.panel
+        p._begin(MixedPuzzle(8,123))
+        code=p.problem_var.get()
+        p.show_hint()
+        self.assertTrue(p.board.find_withtag('hint'))
+        self.assertEqual(p.game.hints_used,1)
+        p.click(*sorted(p.game.legal_cells())[0]);p.save_mixed()
+        before=dict(p.game.pieces);preview=p.game.next_piece
+        p.stop();p.load_mixed()
+        self.assertEqual(p.game.pieces,before);self.assertEqual(p.game.next_piece,preview)
+        self.assertEqual(p.problem_var.get(),code)
+        p.stop()
+        answers=[e.board for e in BitmaskSolver(8).steps() if e.kind=='solution']
+        w=SymmetryWindow(self.app,answers,True,[-1]*8)
+        self.pump(lambda:len(w.keys)==12)
+        self.assertEqual(len(w.table.get_children()),12)
+        w.close()
+
+    def test_mixed_window_separation_lifecycle_and_guard(self):
+        a=self.app
+        self.assertFalse(hasattr(a.play, 'save_button'))
+        self.assertFalse(hasattr(a.play, 'hint_button'))
+        self.assertNotIn('혼합', ' '.join(a.play.mode_input['values']))
+        a.mixed_button.invoke()
+        w=a.mixed_window
+        a.open_mixed()
+        self.assertIs(a.mixed_window,w)
+        p=w.panel
+        p.new_game()
+        self.assertTrue(a.play_busy())
+        self.assertTrue(a.play.other_work())
+        self.assertFalse(p.other_work())
+        self.assertIsNone(a.play.game)
+        p.stop()
+        w.close()
+        self.assertIsNone(a.mixed_window)
+        self.assertIsNone(p.clock_id)
+        a.open_mixed()
+        self.assertIsNone(a.mixed_window.panel.game)
+        a.mixed_window.close()

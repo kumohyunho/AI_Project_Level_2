@@ -34,8 +34,11 @@ def compare_n(modes,n,cancel,repeats=3,progress=None,scope='all'):
             if cancel.is_set(): return None
             if scope == 'all' and not solver.complete: raise RuntimeError('미완료 측정입니다.')
             results[mode].append({'seconds':seconds,'count':solver.count,'attempts':solver.attempts,
-                 'placements':solver.placements,'backtracks':solver.backtracks,
-                 'domain_checks':getattr(solver,'domain_checks',0),'events':events,
+                 'valid_placements':None if mode=='min_conflicts' else solver.placements,
+                 'initial_assignments':solver.placements-solver.moves if mode=='min_conflicts' else None,
+                 'moves':solver.moves if mode=='min_conflicts' else None,
+                 'backtracks':None if mode=='min_conflicts' else solver.backtracks,
+                 'domain_checks':getattr(solver,'domain_checks',None),'events':events,
                  'success':int(solver.count > 0)})
     if scope == 'all' and len({r['count'] for values in results.values() for r in values}) != 1:
         raise RuntimeError('알고리즘별 정답 수가 다릅니다. 결과를 채택하지 않습니다.')
@@ -43,8 +46,10 @@ def compare_n(modes,n,cancel,repeats=3,progress=None,scope='all'):
     for mode in modes:
         values = results[mode]
         times = [r['seconds'] for r in values]
-        metrics = {k:median(r[k] for r in values) for k in ('count','attempts','placements','backtracks','domain_checks','events')}
+        metrics = {k:(None if values[0][k] is None else median(r[k] for r in values))
+                   for k in ('count','attempts','valid_placements','initial_assignments','moves','backtracks','domain_checks','events')}
         rows.append({'algorithm':mode,'label':ALGORITHMS[mode][0],'n':n,'scope':scope,'repeats':repeats,
+                     'family':'local_search' if mode=='min_conflicts' else 'backtracking',
                      **metrics,'successes':sum(r['success'] for r in values),
                      'seconds':median(times),'min_seconds':min(times),'max_seconds':max(times)})
     return rows

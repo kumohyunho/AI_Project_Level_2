@@ -6,6 +6,7 @@ class PlayBoard(Board):
     def __init__(self, master, on_click):
         self.game = None
         self.paths_visible = False
+        self.hint_position = None
         self.on_click = on_click
         super().__init__(master)
         self.bind('<Button-1>', self._click)
@@ -49,6 +50,8 @@ class PlayBoard(Board):
                 self.create_rectangle(x,y,x+cell,y+cell,fill=color,outline='white',tags=tags)
                 if (r,c) in legal:
                     self.create_rectangle(x+3,y+3,x+cell-3,y+cell-3,outline='#147b57',width=3,tags='legal')
+                if (r,c) == getattr(self,'hint_position',None):
+                    self.create_oval(x+cell*.28,y+cell*.28,x+cell*.72,y+cell*.72,outline='#8b3db0',width=4,tags='hint')
                 if (r,c) in blocked:
                     self.create_text(x+cell/2,y+cell/2,text='×',fill='white',font=('Arial',max(12,int(cell*.4))))
                 if weights:
