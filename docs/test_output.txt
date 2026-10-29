@@ -7,6 +7,12 @@ test_cancel_during (test_experiment.ExperimentTests.test_cancel_during) ... ok
 test_exact_exponential_fit (test_experiment.ExperimentTests.test_exact_exponential_fit) ... ok
 test_fit_requirements (test_experiment.ExperimentTests.test_fit_requirements) ... ok
 test_measure (test_experiment.ExperimentTests.test_measure) ... ok
+test_empty_current_board_uses_last_nonempty_board (test_finish_selection.FinishSelectionTests.test_empty_current_board_uses_last_nonempty_board) ... ok
+test_fixed_queen_keeps_exact_current_solution_for_all_six_algorithms (test_finish_selection.FinishSelectionTests.test_fixed_queen_keeps_exact_current_solution_for_all_six_algorithms) ... ok
+test_no_solution_restores_initial_board_after_completion (test_finish_selection.FinishSelectionTests.test_no_solution_restores_initial_board_after_completion) ... ok
+test_only_discovered_solutions_are_candidates (test_finish_selection.FinishSelectionTests.test_only_discovered_solutions_are_candidates) ... ok
+test_partial_current_board_selects_maximum_matching_found_answer (test_finish_selection.FinishSelectionTests.test_partial_current_board_selects_maximum_matching_found_answer) ... ok
+test_tie_keeps_discovery_order (test_finish_selection.FinishSelectionTests.test_tie_keeps_discovery_order) ... ok
 test_all_modes_all_sizes_solvable (test_game.GameTests.test_all_modes_all_sizes_solvable) ... ok
 test_any_valid_solution_accepted (test_game.GameTests.test_any_valid_solution_accepted) ... ok
 test_blocked_has_no_wall_effect (test_game.GameTests.test_blocked_has_no_wall_effect) ... ok
@@ -87,6 +93,6 @@ test_save_restart_preserves_preview_history_and_next_draw (test_v3.MixedPersiste
 test_stopped_load_resumes_and_completed_stays_finished (test_v3.MixedPersistenceTests.test_stopped_load_resumes_and_completed_stays_finished) ... ok
 
 ----------------------------------------------------------------------
-Ran 87 tests in 6.701s
+Ran 93 tests in 6.720s
 
 OK (skipped=15)

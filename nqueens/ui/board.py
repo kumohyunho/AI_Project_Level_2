@@ -38,3 +38,10 @@ class Board(tk.Canvas):
                                      font=('Arial', max(10, int(cell*.32)), 'bold'))
             self.create_text(left - 16, top + (r+.5)*cell, text=str(r+1), fill='#334155', font=('Arial', 11, 'bold'))
             self.create_text(left + (r+.5)*cell, top - 16, text=str(r+1), fill='#334155', font=('Arial', 11, 'bold'))
+
+        if self.event:
+            from .conflict_display import conflict_segments
+            for row, col, r, c in conflict_segments(self.event):
+                self.create_line(left+(col+.5)*cell, top+(row+.5)*cell,
+                                 left+(c+.5)*cell, top+(r+.5)*cell,
+                                 fill='#dc2626', width=3, dash=(5,3))

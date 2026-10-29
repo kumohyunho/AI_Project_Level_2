@@ -1,4 +1,6 @@
 """Tk 메인 스레드에서만 위젯 조작. 탐색은 짧은 after 작업으로 분할한다."""
+from collections import deque
+from .learning import Replay, SideBySide, SuccessAnalysis, conflicts
 import csv
 import queue
 import threading
@@ -68,6 +70,11 @@ class App(tk.Tk):
         help_menu = tk.Menu(menu, tearoff=False)
         help_menu.add_command(label='사용 방법', command=self.help)
         menu.add_cascade(label='도움말', menu=help_menu)
+        learning = tk.Menu(menu, tearoff=False)
+        learning.add_command(label='탐색 기록 되감기', command=lambda: Replay(self))
+        learning.add_command(label='알고리즘 나란히 실행', command=lambda: SideBySide(self))
+        learning.add_command(label='최소 충돌 성공률 분석', command=lambda: SuccessAnalysis(self))
+        menu.add_cascade(label='학습 확장', menu=learning)
         self.config(menu=menu)
 
     def _build(self):
@@ -242,6 +249,7 @@ class App(tk.Tk):
         self._clear_search_result()
 
     def _clear_search_result(self):
+        self.history = deque(maxlen=20000)
         self._cancel_tick()
         self.session = None
         self.last_nonempty_board = None
@@ -395,6 +403,8 @@ class App(tk.Tk):
             self._finish()
 
     def _display_event(self, event):
+        if not hasattr(self, "history"): self.history = deque(maxlen=20000)
+        self.history.append(event)
         if event.kind != 'done':
             self.board.show(self.session.solver.n, event.board, event)
             if any(c >= 0 for c in event.board):
@@ -414,6 +424,9 @@ class App(tk.Tk):
         if hasattr(self.session.solver, 'outcome') and event.kind == 'try':
             cost = self.session.solver.conflicts_at(event.board,event.row,event.col)
             position += f' / 이 칸의 충돌 {cost}개'
+        reasons = conflicts(event.board, event.row, event.col) if event.row >= 0 and event.col >= 0 else []
+        if event.kind in ('reject', 'try', 'select_conflict') and reasons:
+            position += ' / 충돌: ' + ', '.join(f'{r+1}행 {c+1}열 ({why})' for r,c,why in reasons)
         self.status.set(descriptions[event.kind] + position)
         self.solution_label.set(f'발견: {len(self.session.solutions):,}개')
         self.coordinates.set('')
@@ -430,9 +443,10 @@ class App(tk.Tk):
         else:
             self.status.set(f'중단 · 현재까지 {len(self.session.solutions):,}개 (부분 결과)')
         if self.session.solutions:
-            reference = tuple(self.initial_board) if any(c >= 0 for c in self.initial_board) else self.board.board
+            # 후보 해는 이미 초기 퀸을 만족한다. 유사도는 종료 직전 화면 기준이다.
+            reference = tuple(self.board.board)
             if not any(c >= 0 for c in reference):
-                reference = self.last_nonempty_board or reference
+                reference = self.last_nonempty_board or tuple(self.initial_board)
             selected = closest_solution(self.session.solutions, reference)
             self.solution_index = self.session.solutions.index(selected)
             total = sum(c >= 0 for c in reference)
