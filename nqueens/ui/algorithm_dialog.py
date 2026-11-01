@@ -1,3 +1,4 @@
+# 파일 역할: 7가지 탐색 알고리즘의 설명과 선택 적용 팝업을 제공한다.
 """탐색 알고리즘을 선택하고 적용하는 팝업."""
 import tkinter as tk
 from tkinter import ttk
@@ -14,7 +15,9 @@ DETAILS = {
 }
 
 
+# 클래스 역할: 현재 선택값을 임시로 편집하고 적용 또는 취소할 수 있는 알고리즘 선택 창이다.
 class AlgorithmDialog(tk.Toplevel):
+    # 함수 기능: 알고리즘 목록과 설명, 적용·취소 버튼 및 키보드 동작을 구성하고 현재 선택에 초점을 맞춘다.
     def __init__(self, host):
         super().__init__(host)
         self.host = host
@@ -49,6 +52,7 @@ class AlgorithmDialog(tk.Toplevel):
         self.grab_set()
         self.buttons[list(ALGORITHMS).index(host.algorithm.get())].focus_set()
 
+    # 함수 기능: 탐색 중이 아니면 변경된 선택을 메인 창에 반영하고 팝업을 닫는다.
     def apply(self):
         if self.host.busy():
             return
@@ -58,6 +62,7 @@ class AlgorithmDialog(tk.Toplevel):
             self.host._algorithm_changed()
         self.close()
 
+    # 함수 기능: 입력 독점을 해제하고 메인 창의 팝업 참조를 비운 뒤 선택 버튼으로 초점을 돌린다.
     def close(self):
         self.grab_release()
         self.host.algorithm_popup = None

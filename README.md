@@ -188,3 +188,15 @@ N=8 빈 보드 전체 탐색의 92개 해는 12개 그룹입니다. 전체 정�
 - .vscode: VS Code F5 실행 설정.
 
 새 ZIP은 별도 폴더에 풀어서 실행하는 것이 가장 간단합니다. 기존 Git 저장소에 반영할 때에는 파일 변경·삭제만 적용하고 기존 .git 폴더는 유지하세요. 배포본에는 Git 이력과 Python 캐시를 포함하지 않습니다.
+
+
+## 한국어 코드 설명 및 정리 내역
+
+모든 Python 파일과 함수·클래스 정의 바로 위에 한국어 설명 주석을 추가했습니다.
+
+- `docs/CODE_GUIDE_KO.md`: 파일·클래스·함수 전체 색인
+- `docs/FOLDER_GUIDE_KO.md`: 폴더와 지원 파일 역할
+- `docs/CODE_CLEANUP_KO.md`: 삭제 항목과 유지 근거, 검증 범위
+- `docs/annotation_test_output.txt`: 이번 수정 후 검사 결과
+
+실행: `python main.py` / 자동 검사: `python -m unittest discover -s tests -v`

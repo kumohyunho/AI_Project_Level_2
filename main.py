@@ -1,7 +1,9 @@
+# 파일 역할: 프로그램 진입점: Tk 환경을 확인하고 메인 창의 이벤트 루프를 실행한다.
 """프로젝트 폴더에서 python main.py 또는 VS Code F5로 실행."""
 import sys
 
 
+# 함수 기능: GUI 모듈과 Tk 초기화 오류를 안내하고, 정상 실행 시 메인 이벤트 루프 종료 후 0을 반환한다.
 def main():
     try:
         from nqueens.ui.app import App

@@ -1,3 +1,4 @@
+# 파일 역할: 실제 Tk 창의 입력·탐색·플레이·저장·화면 구성을 자동 검증한다.
 """디스플레이가 있는 로컬 PC에서는 실제 Tk 창으로 동작 검사."""
 import time
 import os
@@ -7,7 +8,9 @@ from unittest.mock import patch
 import tkinter as tk
 from nqueens.ui.app import App
 
+# 클래스 역할: 실제 Tk 창의 입력·탐색·플레이·저장·화면 구성에 대한 unittest 검사 사례를 묶는다.
 class GuiTests(unittest.TestCase):
+    # 함수 기능: 임시 저장 경로와 실제 Tk 앱을 준비한다. 디스플레이가 없으면 해당 GUI 테스트를 건너뛴다.
     def setUp(self):
         directory=tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -21,6 +24,7 @@ class GuiTests(unittest.TestCase):
         self.app.withdraw()
         self.app.update()
 
+    # 함수 기능: 생성한 앱의 예약·세션·실험을 중단하고 Tk 창을 정리한다.
     def tearDown(self):
         if hasattr(self,'app'):
             self.app.play.shutdown()
@@ -32,6 +36,7 @@ class GuiTests(unittest.TestCase):
             self.app._cancel_tick()
             self.app.destroy()
 
+    # 함수 기능: 최대 10초 동안 Tk 이벤트를 처리하며 지정 조건이 충족되는지 확인한다.
     def pump(self,predicate):
         deadline = time.perf_counter()+10
         while not predicate() and time.perf_counter()<deadline:
@@ -39,6 +44,7 @@ class GuiTests(unittest.TestCase):
             time.sleep(.002)
         self.assertTrue(predicate())
 
+    # 함수 기능: 실제 Tk 창에서 시작·일시정지·한 단계·중단·초기화·해 이동을 검사한다.
     def test_controls(self):
         a = self.app
         a.n_var.set('4')
@@ -61,6 +67,7 @@ class GuiTests(unittest.TestCase):
         a.jump()
         self.assertEqual(a.solution_index,0)
 
+    # 함수 기능: 잘못된 N 입력에 오류를 알리고 탐색 세션을 만들지 않는지 검사한다.
     def test_invalid_input(self):
         self.app.n_var.set('abc')
         with patch('nqueens.ui.app.messagebox.showerror') as error:
@@ -68,6 +75,7 @@ class GuiTests(unittest.TestCase):
             error.assert_called_once()
         self.assertIsNone(self.app.session)
 
+    # 함수 기능: 실제 화면에서 N=4~6 측정값과 예측 결과 표시를 검사한다.
     def test_experiment_prediction(self):
         a = self.app
         a.bench_max.set('6')
@@ -77,6 +85,7 @@ class GuiTests(unittest.TestCase):
         a.show_prediction()
         self.assertIn('[추정값]',a.prediction.get())
 
+    # 함수 기능: 협동 문제 준비·AI 턴·되돌리기·중단과 다른 탐색의 동시 실행 제한을 검사한다.
     def test_play_generation_coop_and_stop(self):
         a = self.app
         p = a.play
@@ -96,6 +105,7 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(p.game.state,'stopped')
         self.assertIsNone(p.clock_id)
 
+    # 함수 기능: 퍼즐용 전체 해 준비 중 중단하면 세션과 예약 상태가 정리되는지 검사한다.
     def test_cancel_preparation(self):
         p = self.app.play
         p.n_var.set('10')
@@ -105,6 +115,7 @@ class GuiTests(unittest.TestCase):
         self.assertIsNone(p.prepare_id)
         self.assertFalse(p.busy())
 
+    # 함수 기능: 탐색 화면의 기본·행·행열 생략 모드가 같은 초기 퀸의 해를 표시하는지 검사한다.
     def test_algorithms_on_search_tab(self):
         a = self.app
         a.n_var.set('4')
@@ -119,6 +130,7 @@ class GuiTests(unittest.TestCase):
             self.assertEqual(a.board.board,(2,0,3,1))
         self.assertEqual(len(a.play.mode_input['values']),5)
 
+    # 함수 기능: 잘못된 N 입력 후에도 초기 보드 크기와 초기화 동작이 보존되는지 검사한다.
     def test_invalid_n_does_not_damage_initial_board(self):
         a = self.app
         a.n_var.set('0')
@@ -128,6 +140,7 @@ class GuiTests(unittest.TestCase):
         a.reset()
         self.assertEqual(a.board.n,8)
 
+    # 함수 기능: 현재 화면에 표시된 발견 해가 탐색 중단 후에도 선택되는지 검사한다.
     def test_stop_chooses_current_solution(self):
         a = self.app
         a.n_var.set('8')
@@ -140,6 +153,7 @@ class GuiTests(unittest.TestCase):
         a.stop()
         self.assertEqual(a.board.board,reference)
 
+    # 함수 기능: 7종 선택과 첫 해 비교 결과, 모든 지표의 선형·로그 그래프 생성 및 동시 실행 제한을 검사한다.
     def test_six_modes_and_comparison_graph(self):
         from nqueens.core.registry import ALGORITHMS
         from nqueens.ui.comparison_window import METRICS
@@ -164,6 +178,7 @@ class GuiTests(unittest.TestCase):
         w.close()
         self.assertIsNone(a.comparison_window)
 
+    # 함수 기능: 최소 충돌의 단일 해 상태·CSV 표시와 모든 해 비교에서의 선택 제외를 검사한다.
     def test_min_conflicts_status_and_export(self):
         a=self.app
         a.algorithm.set('min_conflicts');a._algorithm_changed()
@@ -181,6 +196,7 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(str(w.check_by_mode['min_conflicts']['state']),'disabled')
         w.close()
 
+    # 함수 기능: 혼합 화면의 말 예고·공격 경로·점수·되돌리기·완료·같은 문제 재도전을 검사한다.
     def test_mixed_paths_score_undo_and_retry(self):
         from nqueens.game.mixed import MIXED_MODE
         from nqueens.game.chess import PIECES,attack_union
@@ -210,6 +226,7 @@ class GuiTests(unittest.TestCase):
         self.assertFalse(p.board.find_withtag('attack'))
         p.stop()
 
+    # 함수 기능: 실제 Tk에서 혼합 힌트·저장 복원과 8-Queens의 12개 대칭 그룹 표시를 검사한다.
     def test_v3_save_hint_problem_and_symmetry(self):
         from nqueens.game.mixed import MixedPuzzle
         from nqueens.core.bitmask import BitmaskSolver
@@ -233,6 +250,7 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(len(w.table.get_children()),12)
         w.close()
 
+    # 함수 기능: 4개 화면과 이동 버튼 배치, 혼합 페이지 전환 시 상태 보존 및 동시 작업 제한을 검사한다.
     def test_mixed_page_navigation_and_guard(self):
         a=self.app
         self.assertFalse(hasattr(a.play, 'save_button'))
@@ -258,6 +276,7 @@ class GuiTests(unittest.TestCase):
         self.assertIs(p.game,before)
         p.stop()
 
+    # 함수 기능: 선택 팝업의 취소·적용과 비트마스크 탐색 결과 표시를 검사한다.
     def test_algorithm_popup_apply_cancel_and_search(self):
         a=self.app
         a.algorithm_select.invoke()
@@ -275,6 +294,7 @@ class GuiTests(unittest.TestCase):
         self.pump(lambda:a.session.state=='completed')
         self.assertEqual(len(a.session.solutions),2)
 
+    # 함수 기능: 자식 위젯 위의 휠은 패널을 움직이고 바깥 휠은 무시하며 삭제 시 바인딩을 해제하는지 검사한다.
     def test_sidebar_mousewheel_over_child_and_outside(self):
         from tkinter import ttk
         from nqueens.ui.scroll_frame import ScrollFrame

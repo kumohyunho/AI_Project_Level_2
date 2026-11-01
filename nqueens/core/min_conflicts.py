@@ -1,10 +1,13 @@
+# 파일 역할: 무작위 재시작과 최소 충돌 이동으로 해 하나를 찾는 지역 탐색을 구현한다.
 """최소 충돌 지역 탐색: 무작위 재시작으로 해 하나를 찾는다. 완전탐색이 아니다."""
 import random
 from .solver import Solver, Step
 
+# 클래스 역할: 모든 해 열거 대신 제한된 시도 안에 충돌 없는 배치 하나를 찾는 탐색기이다.
 class MinConflictsSolver(Solver):
     exhaustive = False
 
+    # 함수 기능: 초기 퀸과 반복 한도를 검증하고 시드 기반 난수 생성기, 이동 통계 및 결과 상태를 준비한다.
     def __init__(self, n, initial_board=None, seed=None, max_steps=None, max_restarts=20):
         super().__init__(n, initial_board)
         self.max_steps = 100*n if max_steps is None else max_steps
@@ -15,11 +18,13 @@ class MinConflictsSolver(Solver):
         self.moves = self.restarts = self.conflicts = 0
         self.outcome = 'searching'
 
+    # 함수 기능: 지정한 행·열의 퀸과 같은 열 또는 대각선을 공유하는 다른 퀸의 수를 계산한다.
     @staticmethod
     def conflicts_at(board, row, col):
         return sum(r != row and c >= 0 and (c == col or abs(r-row) == abs(c-col))
                    for r,c in enumerate(board))
 
+    # 함수 기능: 고정 퀸 이외의 행을 무작위 배치한 뒤 최소 충돌 열로 이동하고, 성공·한도 도달·N=2,3의 해 없음으로 종료한다.
     def steps(self):
         if self._used: raise RuntimeError('탐색기는 한 번만 실행할 수 있습니다.')
         self._used = True

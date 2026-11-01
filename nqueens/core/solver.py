@@ -1,3 +1,4 @@
+# 파일 역할: 기본 DFS 백트래킹과 공통 탐색 이벤트, 입력 및 정답 검증을 정의한다.
 """기존 알고리즘: 행 우선으로 모든 칸을 순서대로 확인하는 DFS 백트래킹."""
 from dataclasses import dataclass
 from collections.abc import Iterator
@@ -5,6 +6,7 @@ from collections.abc import Iterator
 MIN_N = 1
 MAX_N = 12
 
+# 클래스 역할: 이벤트 종류, 보드 스냅샷, 검사 좌표를 보관하는 변경 불가능한 데이터 클래스이다.
 @dataclass(frozen=True)
 class Step:
     kind: str
@@ -12,7 +14,9 @@ class Step:
     row: int = -1
     col: int = -1
 
+# 클래스 역할: 행 우선으로 모든 칸을 확인하며 열·대각선 충돌을 가지치기하는 기본 탐색기이다.
 class Solver:
+    # 함수 기능: N과 초기 퀸의 좌표·상호 충돌을 검증하고 고정 배치와 탐색 통계를 초기화한다.
     def __init__(self, n: int, initial_board=None):
         if isinstance(n, bool) or not isinstance(n, int) or not MIN_N <= n <= MAX_N:
             raise ValueError(f'N은 {MIN_N}~{MAX_N} 사이 정수여야 합니다.')
@@ -34,6 +38,7 @@ class Solver:
         self.complete = False
         self._used = False
 
+    # 함수 기능: 한 번만 소비할 수 있는 제너레이터로 시도·충돌·배치·제거·정답·완료 이벤트를 순서대로 전달한다.
     def steps(self) -> Iterator[Step]:
         if self._used:
             raise RuntimeError('탐색기는 한 번만 실행할 수 있습니다.')
@@ -44,6 +49,7 @@ class Solver:
         rising = {r+c for r,c in fixed}
         falling = {r-c for r,c in fixed}
 
+        # 함수 기능: 칸 인덱스를 행·열로 변환하여 배치와 미배치 분기를 재귀 탐색하고, 빈 행으로 끝나는 분기를 중단한다.
         def visit(index):
             # 한 행이 비어 있는 채 끝났다면 N개의 퀸으로 완성할 수 없다.
             if index > 0 and index % self.n == 0 and board[index//self.n-1] < 0:
@@ -85,6 +91,7 @@ class Solver:
         yield Step('done',tuple(board))
 
 
+# 함수 기능: 모든 행의 퀸이 범위 안에 있고 열 및 두 대각선을 공유하지 않는 완성 배치인지 반환한다.
 def valid_solution(board):
     n = len(board)
     return (n > 0 and all(isinstance(c, int) and 0 <= c < n for c in board)

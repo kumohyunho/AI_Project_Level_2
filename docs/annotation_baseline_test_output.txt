@@ -1,0 +1,102 @@
+test_after_placement_next_cell_vs_row_jump (test_algorithm_modes.AlgorithmModeTests.test_after_placement_next_cell_vs_row_jump) ... ok
+test_fixed_input_same_problem (test_algorithm_modes.AlgorithmModeTests.test_fixed_input_same_problem) ... ok
+test_same_answers_different_work_on_empty_board (test_algorithm_modes.AlgorithmModeTests.test_same_answers_different_work_on_empty_board) ... ok
+test_unknown_mode_rejected (test_algorithm_modes.AlgorithmModeTests.test_unknown_mode_rejected) ... ok
+test_row_skip_and_safe (test_conflict_display.ConflictDisplayTests.test_row_skip_and_safe) ... ok
+test_skipped_candidates (test_conflict_display.ConflictDisplayTests.test_skipped_candidates) ... ok
+test_cancel_before (test_experiment.ExperimentTests.test_cancel_before) ... ok
+test_cancel_during (test_experiment.ExperimentTests.test_cancel_during) ... ok
+test_exact_exponential_fit (test_experiment.ExperimentTests.test_exact_exponential_fit) ... ok
+test_fit_requirements (test_experiment.ExperimentTests.test_fit_requirements) ... ok
+test_measure (test_experiment.ExperimentTests.test_measure) ... ok
+test_empty_current_board_uses_last_nonempty_board (test_finish_selection.FinishSelectionTests.test_empty_current_board_uses_last_nonempty_board) ... ok
+test_fixed_queen_keeps_exact_current_solution_for_all_six_algorithms (test_finish_selection.FinishSelectionTests.test_fixed_queen_keeps_exact_current_solution_for_all_six_algorithms) ... ok
+test_no_solution_restores_initial_board_after_completion (test_finish_selection.FinishSelectionTests.test_no_solution_restores_initial_board_after_completion) ... ok
+test_only_discovered_solutions_are_candidates (test_finish_selection.FinishSelectionTests.test_only_discovered_solutions_are_candidates) ... ok
+test_partial_current_board_selects_maximum_matching_found_answer (test_finish_selection.FinishSelectionTests.test_partial_current_board_selects_maximum_matching_found_answer) ... ok
+test_tie_keeps_discovery_order (test_finish_selection.FinishSelectionTests.test_tie_keeps_discovery_order) ... ok
+test_all_modes_all_sizes_solvable (test_game.GameTests.test_all_modes_all_sizes_solvable) ... ok
+test_any_valid_solution_accepted (test_game.GameTests.test_any_valid_solution_accepted) ... ok
+test_blocked_has_no_wall_effect (test_game.GameTests.test_blocked_has_no_wall_effect) ... ok
+test_click_move_delete_undo_and_conflict_rollback (test_game.GameTests.test_click_move_delete_undo_and_conflict_rollback) ... ok
+test_coop_completes_odd_and_even_sizes (test_game.GameTests.test_coop_completes_odd_and_even_sizes) ... ok
+test_coop_dead_end_rejected_atomically (test_game.GameTests.test_coop_dead_end_rejected_atomically) ... ok
+test_coop_turn_and_pair_undo (test_game.GameTests.test_coop_turn_and_pair_undo) ... ok
+test_fixed_constraints_cannot_be_modified (test_game.GameTests.test_fixed_constraints_cannot_be_modified) ... ok
+test_input_validation (test_game.GameTests.test_input_validation) ... ok
+test_no_play_after_reveal_or_stop (test_game.GameTests.test_no_play_after_reveal_or_stop) ... ok
+test_weighted_optimum_and_reveal (test_game.GameTests.test_weighted_optimum_and_reveal) ... ok
+test_weighted_suboptimal_is_valid_completion (test_game.GameTests.test_weighted_suboptimal_is_valid_completion) ... ok
+test_algorithm_popup_apply_cancel_and_search (test_gui.GuiTests.test_algorithm_popup_apply_cancel_and_search) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_algorithms_on_search_tab (test_gui.GuiTests.test_algorithms_on_search_tab) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_cancel_preparation (test_gui.GuiTests.test_cancel_preparation) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_controls (test_gui.GuiTests.test_controls) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_experiment_prediction (test_gui.GuiTests.test_experiment_prediction) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_invalid_input (test_gui.GuiTests.test_invalid_input) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_invalid_n_does_not_damage_initial_board (test_gui.GuiTests.test_invalid_n_does_not_damage_initial_board) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_min_conflicts_status_and_export (test_gui.GuiTests.test_min_conflicts_status_and_export) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_mixed_page_navigation_and_guard (test_gui.GuiTests.test_mixed_page_navigation_and_guard) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_mixed_paths_score_undo_and_retry (test_gui.GuiTests.test_mixed_paths_score_undo_and_retry) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_play_generation_coop_and_stop (test_gui.GuiTests.test_play_generation_coop_and_stop) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_sidebar_mousewheel_over_child_and_outside (test_gui.GuiTests.test_sidebar_mousewheel_over_child_and_outside) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_six_modes_and_comparison_graph (test_gui.GuiTests.test_six_modes_and_comparison_graph) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_stop_chooses_current_solution (test_gui.GuiTests.test_stop_chooses_current_solution) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_v3_save_hint_problem_and_symmetry (test_gui.GuiTests.test_v3_save_hint_problem_and_symmetry) ... skipped 'GUI 디스플레이 미지원: no display name and no $DISPLAY environment variable'
+test_reasons (test_learning.LearningTests.test_reasons) ... ok
+test_seed_repeat (test_learning.LearningTests.test_seed_repeat) ... ok
+test_bounded_failure_is_not_proof (test_min_conflicts.MinConflictsTests.test_bounded_failure_is_not_proof) ... ok
+test_failed_run_visible_in_comparison (test_min_conflicts.MinConflictsTests.test_failed_run_visible_in_comparison) ... ok
+test_first_solution_comparison (test_min_conflicts.MinConflictsTests.test_first_solution_comparison) ... ok
+test_fixed_preserved_and_minimum_chosen (test_min_conflicts.MinConflictsTests.test_fixed_preserved_and_minimum_chosen) ... ok
+test_pause_step_stop_and_registry_removal (test_min_conflicts.MinConflictsTests.test_pause_step_stop_and_registry_removal) ... ok
+test_valid_solution_across_sizes_and_seeds (test_min_conflicts.MinConflictsTests.test_valid_solution_across_sizes_and_seeds) ... ok
+test_attack_patterns_and_edges (test_mixed.ChessTests.test_attack_patterns_and_edges) ... ok
+test_failed_click_and_undo_preserve_random_sequence (test_mixed.ChessTests.test_failed_click_and_undo_preserve_random_sequence) ... ok
+test_overlay_paints_each_cell_once (test_mixed.ChessTests.test_overlay_paints_each_cell_once) ... ok
+test_paths_cross_but_mutual_attacks_rejected (test_mixed.ChessTests.test_paths_cross_but_mutual_attacks_rejected) ... ok
+test_queen_hint_agrees_with_new_placement (test_mixed.ChessTests.test_queen_hint_agrees_with_new_placement) ... ok
+test_random_play_score_and_pairwise_rules (test_mixed.ChessTests.test_random_play_score_and_pairwise_rules) ... ok
+test_cancel_before_and_during (test_new_algorithms.ComparisonTests.test_cancel_before_and_during) ... ok
+test_counts_and_timings (test_new_algorithms.ComparisonTests.test_counts_and_timings) ... ok
+test_invalid_arguments (test_new_algorithms.ComparisonTests.test_invalid_arguments) ... ok
+test_all_solution_sets (test_new_algorithms.NewAlgorithmTests.test_all_solution_sets) ... ok
+test_fixed_queens_in_later_rows (test_new_algorithms.NewAlgorithmTests.test_fixed_queens_in_later_rows) ... ok
+test_invalid_and_single_use (test_new_algorithms.NewAlgorithmTests.test_invalid_and_single_use) ... ok
+test_safe_candidates_and_mrv_selection (test_new_algorithms.NewAlgorithmTests.test_safe_candidates_and_mrv_selection) ... ok
+test_controls_and_factory (test_row_column_skip.RowColumnSkipTests.test_controls_and_factory) ... ok
+test_empty_boards_same_solutions (test_row_column_skip.RowColumnSkipTests.test_empty_boards_same_solutions) ... ok
+test_fixed_solutions (test_row_column_skip.RowColumnSkipTests.test_fixed_solutions) ... ok
+test_initial_conflicts_and_reuse_rejected (test_row_column_skip.RowColumnSkipTests.test_initial_conflicts_and_reuse_rejected) ... ok
+test_occupied_columns_never_tried (test_row_column_skip.RowColumnSkipTests.test_occupied_columns_never_tried) ... ok
+test_conflict_vs_no_completion (test_row_skip.RowSkipTests.test_conflict_vs_no_completion) ... ok
+test_empty_equals_baseline (test_row_skip.RowSkipTests.test_empty_equals_baseline) ... ok
+test_full_board_no_attempts (test_row_skip.RowSkipTests.test_full_board_no_attempts) ... ok
+test_matches_filtered_standard_solver (test_row_skip.RowSkipTests.test_matches_filtered_standard_solver) ... ok
+test_pause_step_and_cancel (test_row_skip.RowSkipTests.test_pause_step_and_cancel) ... ok
+test_row2_col1_always_preserved_and_skipped (test_row_skip.RowSkipTests.test_row2_col1_always_preserved_and_skipped) ... ok
+test_completed_answer_kept (test_row_skip.SelectionTests.test_completed_answer_kept) ... ok
+test_partial_matches_maximized (test_row_skip.SelectionTests.test_partial_matches_maximized) ... ok
+test_similarity_before_weight (test_row_skip.SelectionTests.test_similarity_before_weight) ... ok
+test_counts_uniqueness_validity (test_solver.SolverTests.test_counts_uniqueness_validity) ... ok
+test_event_sequence (test_solver.SolverTests.test_event_sequence) ... ok
+test_independent_oracle (test_solver.SolverTests.test_independent_oracle) ... ok
+test_no_reuse (test_solver.SolverTests.test_no_reuse) ... ok
+test_pause_step_resume (test_solver.SolverTests.test_pause_step_resume) ... ok
+test_single_step_completion (test_solver.SolverTests.test_single_step_completion) ... ok
+test_stop_partial (test_solver.SolverTests.test_stop_partial) ... ok
+test_validation (test_solver.SolverTests.test_validation) ... ok
+test_counter_semantics (test_v3.BitmaskSymmetryTests.test_counter_semantics) ... ok
+test_eight_queens_groups_cover_exactly_92 (test_v3.BitmaskSymmetryTests.test_eight_queens_groups_cover_exactly_92) ... ok
+test_fixed_groups_only_contain_actual_answers (test_v3.BitmaskSymmetryTests.test_fixed_groups_only_contain_actual_answers) ... ok
+test_atomic_failure_preserves_old_save (test_v3.MixedPersistenceTests.test_atomic_failure_preserves_old_save) ... ok
+test_hint_is_legal_and_does_not_mutate_or_draw (test_v3.MixedPersistenceTests.test_hint_is_legal_and_does_not_mutate_or_draw) ... ok
+test_invalid_file_does_not_mutate_game (test_v3.MixedPersistenceTests.test_invalid_file_does_not_mutate_game) ... ok
+test_problem_code_and_invalid_codes (test_v3.MixedPersistenceTests.test_problem_code_and_invalid_codes) ... ok
+test_records_same_problem_and_assistance_separated (test_v3.MixedPersistenceTests.test_records_same_problem_and_assistance_separated) ... ok
+test_save_restart_preserves_preview_history_and_next_draw (test_v3.MixedPersistenceTests.test_save_restart_preserves_preview_history_and_next_draw) ... ok
+test_stopped_load_resumes_and_completed_stays_finished (test_v3.MixedPersistenceTests.test_stopped_load_resumes_and_completed_stays_finished) ... ok
+
+----------------------------------------------------------------------
+Ran 97 tests in 6.385s
+
+OK (skipped=15)

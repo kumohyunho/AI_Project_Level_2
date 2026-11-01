@@ -1,4 +1,6 @@
+# 파일 역할: 화면이 표시할 충돌선 좌표를 이벤트 종류에 따라 계산한다.
 """탐색 이벤트가 검사하거나 생략하는 칸의 충돌 관계. 탐색 로직과 독립."""
+# 함수 기능: 이벤트가 검사하거나 생략하는 칸과 충돌 퀸 사이의 선분 좌표 목록을 반환하며 열·대각선·행 생략의 의미를 구분한다.
 def conflict_segments(event):
     board, row, col, kind = event.board, event.row, event.col, event.kind
     if not 0 <= row < len(board): return []

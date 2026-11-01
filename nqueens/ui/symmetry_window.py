@@ -1,3 +1,4 @@
+# 파일 역할: 발견 해를 대칭 그룹으로 분류하여 열람하고 CSV로 저장한다.
 """발견한 해의 대칭 그룹을 독립된 보드에서 열람한다."""
 import csv
 import tkinter as tk
@@ -5,7 +6,9 @@ from tkinter import ttk,filedialog,messagebox
 from .board import Board
 from ..core.symmetry import symmetry_key,transforms
 
+# 클래스 역할: 원래 해 목록을 보존하면서 대칭 그룹과 그룹별 정답을 별도 보드에 표시하는 창이다.
 class SymmetryWindow(tk.Toplevel):
+    # 함수 기능: 해 목록과 완료·초기 조건을 저장하고 그룹 표·보드·이동·내보내기 UI를 만든 뒤 분류 작업을 예약한다.
     def __init__(self,host,solutions,complete,initial):
         super().__init__(host)
         self.title('회전·반사 대칭 해 묶어 보기')
@@ -40,6 +43,7 @@ class SymmetryWindow(tk.Toplevel):
         self.export_button.pack(side='right')
         self.pending = self.after(1,self.build)
 
+    # 함수 기능: 한 번에 최대 150개 해를 그룹으로 묶고 완료 시 그룹별 발견 해 수와 대칭 수를 표시한다.
     def build(self):
         self.pending = None
         if self.closed:return
@@ -60,22 +64,26 @@ class SymmetryWindow(tk.Toplevel):
             self.table.selection_set('0');self.select()
             self.export_button.configure(state='normal')
 
+    # 함수 기능: 선택된 그룹의 첫 정답으로 이동하여 표시한다.
     def select(self,_event=None):
         if not self.table.selection():return
         self.member = 0
         self.show()
 
+    # 함수 기능: 선택 그룹 안의 정답을 앞뒤로 순환 이동한다.
     def navigate(self,delta):
         if not self.table.selection():return
         key = self.keys[int(self.table.selection()[0])]
         self.member = (self.member+delta)%len(self.groups[key]);self.show()
 
+    # 함수 기능: 현재 그룹의 선택 정답을 보드에 표시하고 그룹·정답 번호를 갱신한다.
     def show(self):
         idx = int(self.table.selection()[0]);members = self.groups[self.keys[idx]]
         board = members[self.member]
         self.board.show(len(board),board)
         self.detail.set(f'그룹 {idx+1} · {self.member+1}/{len(members)}')
 
+    # 함수 기능: 그룹 번호·구성원 번호·발견 그룹 크기·전체 대칭 수·1기반 열 좌표를 CSV로 저장한다.
     def export(self):
         if not self.keys:return
         path=filedialog.asksaveasfilename(parent=self,defaultextension='.csv',initialfile='symmetry_groups.csv',filetypes=[('CSV','*.csv')])
@@ -87,6 +95,7 @@ class SymmetryWindow(tk.Toplevel):
                     for j,b in enumerate(self.groups[key],1):w.writerow([i,j,len(self.groups[key]),len(transforms(key)),' '.join(str(c+1) for c in b)])
         except OSError as exc:messagebox.showerror('저장 실패',str(exc),parent=self)
 
+    # 함수 기능: 진행 중인 그룹 분류 예약을 취소하고 창을 닫는다.
     def close(self):
         self.closed=True
         if self.pending is not None:self.after_cancel(self.pending)

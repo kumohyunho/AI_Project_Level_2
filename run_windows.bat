@@ -1,4 +1,5 @@
 @echo off
+REM Start main.py from this project directory using the available Python launcher.
 cd /d "%~dp0"
 where py >nul 2>nul
 if errorlevel 1 (

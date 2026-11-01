@@ -1,3 +1,4 @@
+# 파일 역할: 메인 창에서 탐색·실험·플레이 화면을 연결하고 사용자 입력과 결과 표시를 조정한다.
 """Tk 메인 스레드에서만 위젯 조작. 탐색은 짧은 after 작업으로 분할한다."""
 from collections import deque
 from .learning import Replay, SideBySide, SuccessAnalysis, conflicts
@@ -22,7 +23,9 @@ from ..core.algorithm_modes import algorithm_session
 from ..core.solver import MAX_N
 from ..analysis.experiment import measure, predict
 
+# 클래스 역할: Tk 메인 창으로 탐색 세션, 실험 작업, 화면 전환 및 종료를 관리한다.
 class App(tk.Tk):
+    # 함수 기능: 창 크기와 상태를 초기화하고 메뉴·화면·단축키·결과 큐 폴링을 연결한다.
     def __init__(self):
         super().__init__()
         self.title('N-Queens · 백트래킹 탐색 실험실')
@@ -53,9 +56,11 @@ class App(tk.Tk):
         self._sync()
         self.n_var.trace_add('write', self._n_changed)
 
+    # 함수 기능: 공통 테마를 메인 창에 적용한다.
     def _style(self):
         apply_theme(self)
 
+    # 함수 기능: 파일·성능 비교·도움말·학습 확장 메뉴를 만들고 각 명령을 콜백에 연결한다.
     def _menu(self):
         menu = tk.Menu(self)
         file_menu = tk.Menu(menu, tearoff=False)
@@ -77,6 +82,7 @@ class App(tk.Tk):
         menu.add_cascade(label='학습 확장', menu=learning)
         self.config(menu=menu)
 
+    # 함수 기능: 탐색·성능 실험·퀸 플레이·혼합 체스 화면과 상단 이동 버튼을 구성한다.
     def _build(self):
         banner(self, 'N-Queens 탐색 실험실',
                '알고리즘의 움직임을 관찰하고, 직접 배치하며, 성능을 비교하세요.', 'ALGORITHM  /  PLAY')
@@ -86,12 +92,12 @@ class App(tk.Tk):
         self.tabs.pack(fill='both', expand=True, padx=18, pady=(0, 18))
         self.search_tab = ttk.Frame(self.tabs, padding=12)
         self.experiment_tab = ttk.Frame(self.tabs, padding=16)
-        self.tabs.add(self.search_tab, text='  탐색 & 모든 해  ')
-        self.tabs.add(self.experiment_tab, text='  성능 측정 & 큰 N 예측  ')
+        self.tabs.add(self.search_tab)
+        self.tabs.add(self.experiment_tab)
         self._search_ui()
         self._experiment_ui()
         self.play = PlayPanel(self.tabs, self)
-        self.tabs.add(self.play, text="  플레이 · 확장 모드  ")
+        self.tabs.add(self.play)
         self.mixed = PlayPanel(self.tabs, self, mixed_only=True)
         self.tabs.add(self.mixed)
         self.navigation = tk.StringVar(value=str(self.search_tab))
@@ -109,12 +115,15 @@ class App(tk.Tk):
         self.tabs.bind('<<PageChanged>>',
                        lambda _e: self.navigation.set(self.tabs.select()))
 
+    # 함수 기능: 제외 대상으로 지정한 패널 이외에 문제 준비 또는 플레이 중인 패널이 있는지 반환한다.
     def play_busy(self, exclude=None):
         return any(p is not exclude and p.busy() for p in (self.play, self.mixed))
 
+    # 함수 기능: 혼합 체스 화면을 선택한다. GUI 테스트에서도 화면 이동 진입점으로 사용한다.
     def open_mixed(self):
         self.tabs.select(self.mixed)
 
+    # 함수 기능: 현재 화면에 맞춰 F5의 시작 또는 Esc의 중단 동작을 해당 패널에 전달한다.
     def _page_shortcut(self, action):
         current = self.tabs.select()
         if current in (str(self.play), str(self.mixed)):
@@ -125,6 +134,7 @@ class App(tk.Tk):
         else:
             (self.start if action == 'start' else self.stop)()
 
+    # 함수 기능: 탐색 중이 아니면 알고리즘 선택 창을 열거나 기존 창을 앞으로 가져온다.
     def open_algorithm_selector(self):
         if self.busy():
             return
@@ -133,6 +143,7 @@ class App(tk.Tk):
         else:
             self.algorithm_popup.lift()
 
+    # 함수 기능: 알고리즘·N·속도 입력, 탐색 제어, 보드, 통계와 해 열람·저장 위젯을 배치한다.
     def _search_ui(self):
         self.algorithm = tk.StringVar(value='standard')
         self.algorithm_title = tk.StringVar(value='알고리즘 선택 · 기존 ▾')
@@ -204,6 +215,7 @@ class App(tk.Tk):
         self.coordinates = tk.StringVar()
         ttk.Label(side, textvariable=self.coordinates, wraplength=270).pack(anchor='w', pady=10)
 
+    # 함수 기능: 반복 측정의 범위와 중단·저장 버튼, 측정표 및 큰 N 예측 입력을 구성한다.
     def _experiment_ui(self):
         ttk.Label(self.experiment_tab, text='작은 N을 직접 측정하고, 큰 N으로 외삽합니다.',
                   style='Title.TLabel').pack(anchor='w', pady=(0, 10))
@@ -240,6 +252,7 @@ class App(tk.Tk):
                   '홀수·짝수 변화, 비선형 증가, PC 성능에 따라 오차가 커집니다. R²는 측정 구간의 적합도이며 예측 정확도가 아닙니다.',
                   wraplength=970, foreground='#9b4424').pack(anchor='w', pady=14)
 
+    # 함수 기능: 유효한 새 N 입력을 감지하면 초기 퀸 배열을 새 크기로 만들고 이전 탐색 결과를 비운다.
     def _n_changed(self, *_args):
         if self.busy(): return
         try: n = int(self.n_var.get())
@@ -248,6 +261,7 @@ class App(tk.Tk):
         self.initial_board = [-1] * n
         self._clear_search_result()
 
+    # 함수 기능: 표시 이력과 예약 실행·세션·해 표시를 초기화하고 현재 초기 배치를 보드에 표시한다.
     def _clear_search_result(self):
         self.history = deque(maxlen=20000)
         self._cancel_tick()
@@ -259,6 +273,7 @@ class App(tk.Tk):
         self.status.set('대기 · 초기 퀸을 배치하거나 바로 탐색하세요.')
         self._sync()
 
+    # 함수 기능: 선택 알고리즘의 이름과 설명을 갱신하고 이전 탐색 결과를 초기화한다.
     def _algorithm_changed(self):
         if self.busy(): return
         descriptions = {
@@ -274,6 +289,7 @@ class App(tk.Tk):
         self.algorithm_help.set(descriptions[self.algorithm.get()])
         self._clear_search_result()
 
+    # 함수 기능: 마우스 좌표를 보드의 행·열로 변환해 범위 안의 클릭을 초기 배치 처리로 전달한다.
     def _board_click(self, event):
         if self.busy(): return
         n = self.board.n
@@ -285,6 +301,7 @@ class App(tk.Tk):
         if 0 <= row < n and 0 <= col < n:
             self._set_initial_cell(row, col)
 
+    # 함수 기능: 대기 상태에서 해당 행의 퀸을 배치·이동·삭제하고 탐색 결과를 초기화한다.
     def _set_initial_cell(self, row, col):
         if self.busy(): return
         if self.session is not None:
@@ -293,21 +310,26 @@ class App(tk.Tk):
         self.initial_board[row] = -1 if self.initial_board[row] == col else col
         self._clear_search_result()
 
+    # 함수 기능: 성능 비교 창이 존재하고 측정 중인지 반환한다.
     def comparison_busy(self):
         return bool(self.comparison_window and self.comparison_window.running)
 
+    # 함수 기능: 성능 비교 창을 새로 열거나 이미 열린 창을 앞으로 가져온다.
     def open_comparison(self):
         if self.comparison_window and self.comparison_window.winfo_exists():
             self.comparison_window.lift()
         else:
             self.comparison_window = ComparisonWindow(self)
 
+    # 함수 기능: 현재 탐색 세션이 실행 중이거나 일시정지 중인지 반환한다.
     def busy(self):
         return self.session is not None and self.session.state in ('running', 'paused')
 
+    # 함수 기능: 탐색·플레이·실험 상태에 따라 버튼과 입력 위젯의 사용 가능 여부를 갱신하고 통계를 표시한다.
     def _sync(self):
         busy = self.busy()
         state = self.session.state if self.session else 'idle'
+        # 함수 기능: 조건에 따라 위젯을 normal 또는 disabled 상태로 설정한다.
         def enable(widget, yes):
             widget.configure(state='normal' if yes else 'disabled')
         enable(self.start_button, not busy and not self.experiment_running and not self.play_busy() and not self.comparison_busy())
@@ -326,6 +348,7 @@ class App(tk.Tk):
         self.bench_input.configure(state='disabled' if self.experiment_running else 'readonly')
         self._stats()
 
+    # 함수 기능: 알고리즘별 의미가 다른 배치·생략·이동 통계와 발견 해 수, 계산 및 경과 시간을 표시한다.
     def _stats(self):
         if not self.session:
             self.stats.set('해 개수: 0\n배치 검사: 0\n유효 배치: 0\n백트래킹: 0\n누적 계산: 0초\n진행 경과: 0초')
@@ -349,6 +372,7 @@ class App(tk.Tk):
                       else f'유효 배치: {s.placements:,}\n백트래킹: {s.backtracks:,}')
         self.stats.set(f'{extra}\n{prefix}: {s.count:,}\n배치 검사: {s.attempts:,}\n{operations}\n누적 계산: {self.session.compute_seconds:.4f}초\n진행 경과: {elapsed:.2f}초\n(경과에는 대기·일시정지 포함)')
 
+    # 함수 기능: N과 초기 퀸을 검증하여 새 세션을 만들고 보드·시간·해 선택 상태를 초기화한 뒤 탐색을 예약한다.
     def start(self):
         if self.busy() or self.experiment_running or self.play_busy() or self.comparison_busy():
             return
@@ -375,15 +399,18 @@ class App(tk.Tk):
         self._sync()
         self._schedule(1)
 
+    # 함수 기능: 기존 탐색 예약을 취소하고 지정한 밀리초 후 다음 탐색 작업을 실행하도록 예약한다.
     def _schedule(self, delay):
         self._cancel_tick()
         self.timer_id = self.after(delay, self._tick)
 
+    # 함수 기능: 남아 있는 탐색 after 예약을 취소하고 예약 식별자를 비운다.
     def _cancel_tick(self):
         if self.timer_id is not None:
             self.after_cancel(self.timer_id)
             self.timer_id = None
 
+    # 함수 기능: 단계별 모드는 한 이벤트, 빠른 모드는 약 8ms 범위의 이벤트를 처리한 뒤 마지막 상태를 표시하고 다음 작업을 예약한다.
     def _tick(self):
         self.timer_id = None
         if not self.session or self.session.state != 'running':
@@ -402,6 +429,7 @@ class App(tk.Tk):
         else:
             self._finish()
 
+    # 함수 기능: 표시한 이벤트를 최근 이력에 저장하고 보드, 충돌 이유, 행·열 및 발견 해 수를 갱신한다.
     def _display_event(self, event):
         if not hasattr(self, "history"): self.history = deque(maxlen=20000)
         self.history.append(event)
@@ -431,6 +459,7 @@ class App(tk.Tk):
         self.solution_label.set(f'발견: {len(self.session.solutions):,}개')
         self.coordinates.set('')
 
+    # 함수 기능: 완료·중단 결과를 구분해 안내하고 발견한 해 중 종료 직전 배치와 가장 비슷한 해를 선택한다.
     def _finish(self):
         self.elapsed_seconds = perf_counter() - self.started_at
         if self.session.state == 'completed' and hasattr(self.session.solver, 'outcome'):
@@ -458,6 +487,7 @@ class App(tk.Tk):
             self.status.set('탐색 완료 · 기존 퀸을 유지하는 해가 없습니다.')
         self._sync()
 
+    # 함수 기능: 세션을 일시정지하거나 재개하고 예약 실행과 버튼 표시를 그 상태에 맞게 갱신한다.
     def pause_resume(self):
         if not self.busy():
             return
@@ -471,6 +501,7 @@ class App(tk.Tk):
             self._schedule(1)
         self._sync()
 
+    # 함수 기능: 일시정지 상태에서 이벤트 하나만 진행하며 완료하면 종료 처리를 수행한다.
     def single_step(self):
         if not self.session or self.session.state != 'paused':
             return
@@ -483,6 +514,7 @@ class App(tk.Tk):
             self.status.set('일시정지 · ' + self.status.get())
         self._sync()
 
+    # 함수 기능: 예약 실행과 탐색 반복자를 중단하고 현재까지 발견한 해를 부분 결과로 표시한다.
     def stop(self):
         if not self.busy():
             return
@@ -490,6 +522,7 @@ class App(tk.Tk):
         self.session.stop()
         self._finish()
 
+    # 함수 기능: 필요한 사용자 확인 후 세션과 초기 퀸을 비우고 보드·통계 표시를 대기 상태로 돌린다.
     def reset(self):
         if self.busy() and not messagebox.askyesno('초기화', '진행 중 탐색과 찾은 해를 지울까요?', parent=self):
             return
@@ -504,16 +537,19 @@ class App(tk.Tk):
         self.coordinates.set('')
         self._sync()
 
+    # 함수 기능: 열람 가능한 발견 해가 있으면 완전탐색 완료 여부와 초기 조건을 대칭 분류 창에 전달한다.
     def open_symmetry(self):
         if self.session and self.session.solutions and self.session.state != 'running':
             complete = self.session.state == 'completed' and getattr(self.session.solver,'exhaustive',True)
             SymmetryWindow(self,tuple(self.session.solutions),complete,tuple(self.initial_board))
 
+    # 함수 기능: 발견한 해 목록의 선택 번호를 앞뒤로 순환 이동하고 선택한 해를 표시한다.
     def navigate(self, delta):
         if self.session and self.session.solutions and self.session.state != 'running':
             self.solution_index = (self.solution_index + delta) % len(self.session.solutions)
             self.show_solution()
 
+    # 함수 기능: 사용자가 입력한 1부터 시작하는 해 번호를 검증하고 해당 해를 표시한다.
     def jump(self):
         if not self.session or not self.session.solutions or self.session.state == 'running':
             return
@@ -527,6 +563,7 @@ class App(tk.Tk):
         self.solution_index = index
         self.show_solution()
 
+    # 함수 기능: 선택된 정답 보드와 해 번호, 행별 퀸의 열 번호를 화면에 표시한다.
     def show_solution(self):
         solution = self.session.solutions[self.solution_index]
         self.board.show(self.session.solver.n, solution)
@@ -534,6 +571,7 @@ class App(tk.Tk):
         self.jump_var.set(str(self.solution_index+1))
         self.coordinates.set('각 행의 퀸 열 번호:\n' + ', '.join(str(c+1) for c in solution))
 
+    # 함수 기능: 저장 경로를 선택받아 UTF-8 BOM CSV에 헤더와 행들을 쓰고 성공 또는 파일 오류를 안내한다.
     def _save_csv(self, name, header, rows):
         path = filedialog.asksaveasfilename(parent=self, defaultextension='.csv',
                     initialfile=name, filetypes=[('CSV 파일', '*.csv')])
@@ -549,6 +587,7 @@ class App(tk.Tk):
             return
         messagebox.showinfo('저장 완료', f'저장했습니다.\n{path}', parent=self)
 
+    # 함수 기능: 전체·부분·단일 해 여부와 알고리즘·초기 조건·1부터 시작하는 좌표를 포함해 발견 해 CSV를 저장한다.
     def export_solutions(self):
         if not self.session or not self.session.solutions or self.session.state == 'running':
             messagebox.showinfo('해 저장', '해를 찾은 뒤 일시정지하거나 탐색을 종료하세요.', parent=self)
@@ -561,6 +600,7 @@ class App(tk.Tk):
              [(result_status, s.solver.n, i+1, self.algorithm.get(), ' '.join(str(c+1) for c in self.initial_board), *[c+1 for c in sol])
               for i, sol in enumerate(s.solutions)])
 
+    # 함수 기능: 동시 작업 여부를 확인하고 이전 측정값을 비운 뒤 측정 전용 작업 스레드를 시작한다.
     def start_experiment(self):
         if self.busy() or self.experiment_running or self.play_busy() or self.comparison_busy():
             return
@@ -572,6 +612,7 @@ class App(tk.Tk):
         self.experiment_running = True
         self.bench_status.set('측정 준비 중')
         self._sync()
+        # 함수 기능: N=4부터 선택한 최댓값까지 측정하고 진행·결과·종료·오류 메시지를 큐로 전달한다. Tk 위젯은 직접 갱신하지 않는다.
         def worker():
             try:
                 for n in range(4, maximum+1):
@@ -585,11 +626,13 @@ class App(tk.Tk):
                 self.results_queue.put(('error', str(exc)))
         threading.Thread(target=worker, daemon=True, name='nqueens-experiment').start()
 
+    # 함수 기능: 실험 취소 이벤트를 설정하고 계산 정리 중임을 표시한다.
     def stop_experiment(self):
         if self.experiment_running:
             self.cancel_experiment.set()
             self.bench_status.set('중단 요청 · 현재 계산 정리 중')
 
+    # 함수 기능: 메인 스레드에서 실험 메시지 큐를 비우며 측정표와 상태를 갱신하고 다음 폴링을 예약한다.
     def _poll(self):
         if self.closing:
             return
@@ -611,6 +654,7 @@ class App(tk.Tk):
             pass
         self.after(50, self._poll)
 
+    # 함수 기능: 예측 N과 측정 조건을 검증한 뒤 해 수·시간 추정값, 회귀식과 결정계수를 표시한다.
     def show_prediction(self):
         if self.experiment_running:
             return
@@ -629,12 +673,14 @@ class App(tk.Tk):
             f"시간 모델: ln(T) = {t['intercept']:.4f} + {t['slope']:.4f}×N, R²={t['r2']:.4f}\n"
             '모든 해를 실제 탐색한 결과가 아닙니다. 큰 N일수록 외삽 오차가 커질 수 있습니다.')
 
+    # 함수 기능: 실험이 끝난 측정 행들을 공통 CSV 저장 기능으로 내보낸다.
     def export_measurements(self):
         if not self.rows or self.experiment_running:
             return
         keys = ['n','count','seconds','min_seconds','max_seconds','repeats']
         self._save_csv('nqueens_measurements.csv', keys, ([r[k] for k in keys] for r in self.rows))
 
+    # 함수 기능: 탐색 제어·해 열람·플레이와 측정 범위를 설명하는 도움말 창을 표시한다.
     def help(self):
         messagebox.showinfo('사용 방법',
             '1. N=1~12 선택 → 단계별 또는 빠른 탐색 → 시작\n'
@@ -649,6 +695,7 @@ class App(tk.Tk):
             '누적 계산 시간은 탐색 진행 및 해 저장 구간의 합입니다.\n'
             '성능 비교 메뉴에서 실제 측정값과 그래프를 확인하세요.', parent=self)
 
+    # 함수 기능: 진행 작업이 있으면 종료 의사를 확인하고 플레이·측정·탐색의 예약과 작업을 종료한 뒤 창을 닫는다.
     def close(self):
         if (self.busy() or self.experiment_running or self.play_busy() or self.comparison_busy()) and not messagebox.askyesno(
                 '종료', '진행 중인 작업을 중단하고 종료할까요?', parent=self):

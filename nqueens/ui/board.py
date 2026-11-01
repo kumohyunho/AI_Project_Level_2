@@ -1,6 +1,9 @@
+# 파일 역할: 탐색 보드와 이벤트 강조색 및 충돌선을 Canvas에 표시한다.
 import tkinter as tk
 
+# 클래스 역할: 보드 크기·퀸 배치·현재 이벤트를 보관하는 공통 탐색 표시 Canvas이다.
 class Board(tk.Canvas):
+    # 함수 기능: 기본 8×8 빈 보드와 Canvas를 준비하고 크기 변경 시 다시 그리도록 연결한다.
     def __init__(self, master):
         super().__init__(master, background='#f5f8fc', highlightthickness=0,
                          width=560, height=560)
@@ -9,12 +12,14 @@ class Board(tk.Canvas):
         self.event = None
         self.bind('<Configure>', lambda _e: self.redraw())
 
+    # 함수 기능: 보드 크기와 배치 스냅샷·이벤트를 저장한 후 화면을 다시 그린다.
     def show(self, n, board=None, event=None):
         self.n = n
         self.board = tuple(board) if board is not None else (-1,) * n
         self.event = event
         self.redraw()
 
+    # 함수 기능: 창 크기에 맞춰 격자·좌표·퀸·이벤트 강조색을 그리고 이벤트의 충돌 관계를 빨간 점선으로 표시한다.
     def redraw(self):
         self.delete('all')
         size = max(80, min(self.winfo_width(), self.winfo_height()) - 56)

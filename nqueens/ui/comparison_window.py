@@ -1,3 +1,4 @@
+# 파일 역할: 성능 비교 조건을 입력받고 작업 스레드의 측정 결과를 표와 그래프로 표시한다.
 """실측 성능 표와 Tk Canvas 그래프. 작업 스레드는 Tk 위젯을 호출하지 않는다."""
 import csv
 import math
@@ -16,7 +17,9 @@ SCOPES = {'첫 해 찾기 (7종)':'first', '모든 해 탐색 (6종)':'all'}
 
 COLORS = ['#3467ad','#d46b20','#23836e','#a34591','#9a7926','#6456bf','#b73850']
 
+# 클래스 역할: 알고리즘별 첫 해 또는 모든 해 탐색을 같은 조건에서 측정하는 독립 창이다.
 class ComparisonWindow(tk.Toplevel):
+    # 함수 기능: 측정 상태와 취소 이벤트·결과 큐를 준비하고 UI와 주기적인 큐 조회를 시작한다.
     def __init__(self,host):
         super().__init__(host)
         self.host = host
@@ -34,6 +37,7 @@ class ComparisonWindow(tk.Toplevel):
         self._sync()
         self.poll_id = self.after(50,self._poll)
 
+    # 함수 기능: 알고리즘·목표·N·반복 선택, 지표 전환, 그래프, 결과 표와 CSV 저장 UI를 구성한다.
     def _build(self):
         banner(self, '알고리즘 성능 비교', '같은 조건에서 측정한 실행 시간과 탐색량을 비교하세요.')
         top = ttk.Frame(self,padding=12)
@@ -106,6 +110,7 @@ class ComparisonWindow(tk.Toplevel):
         ttk.Label(self,text='시간·성공 횟수를 함께 비교하세요. 유효 배치는 안전한 퀸 추가, 초기 배치는 충돌을 허용한 무작위 배치, 이동은 최소 충돌 열 선택 횟수입니다.\n'
                   '중단하면 선택 알고리즘 모두의 반복 측정이 끝난 N까지만 유지합니다. 해당 없는 통계는 —로 표시하며 그래프에서 제외합니다. 수치는 반복 중앙값입니다. 최소 충돌은 반복별 다른 고정 시드를 사용합니다.',wraplength=1060).pack(anchor='w',padx=14,pady=10)
 
+    # 함수 기능: 측정 상태와 목표에 따라 입력·실행·중단·저장 및 최소 충돌 선택 가능 여부를 갱신한다.
     def _sync(self):
         self.start_button.configure(state='disabled' if self.running else 'normal')
         self.stop_button.configure(state='normal' if self.running else 'disabled')
@@ -114,6 +119,7 @@ class ComparisonWindow(tk.Toplevel):
         self.check_by_mode['min_conflicts'].configure(state='disabled' if self.running or SCOPES[self.scope.get()] == 'all' else 'normal')
         for widget in (self.n_input,self.repeat_input,self.scope_input): widget.configure(state='disabled' if self.running else 'readonly')
 
+    # 함수 기능: 첫 해·모든 해 목표에 맞춰 최소 충돌 선택을 바꾸고 이전 결과를 비운다.
     def _scope_changed(self):
         if self.running: return
         if SCOPES[self.scope.get()] == 'all': self.selected['min_conflicts'].set(False)
@@ -124,6 +130,7 @@ class ComparisonWindow(tk.Toplevel):
         self.draw()
         self._sync()
 
+    # 함수 기능: 동시 작업과 알고리즘 선택을 확인하고 측정 상태를 초기화한 뒤 비교 작업 스레드를 시작한다.
     def start(self):
         if self.running: return
         if self.host.busy() or self.host.play_busy() or self.host.experiment_running:
@@ -143,7 +150,9 @@ class ComparisonWindow(tk.Toplevel):
         self._sync()
         self.host._sync()
         self.draw()
+        # 함수 기능: 작업 스레드의 알고리즘·N·반복 진행 정보를 메시지 큐에 넣는다.
         def progress(mode,n,repeat,total): self.messages.put(('progress',(mode,n,repeat,total)))
+        # 함수 기능: N별 비교를 수행해 완료된 행과 종료·오류 메시지를 큐로 보내며 Tk 위젯을 직접 다루지 않는다.
         def worker():
             try:
                 for n in range(4,maximum+1):
@@ -155,11 +164,13 @@ class ComparisonWindow(tk.Toplevel):
                 self.messages.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True,name='algorithm-comparison').start()
 
+    # 함수 기능: 취소 이벤트를 설정하여 현재 계산이 안전한 지점에서 멈추도록 요청한다.
     def stop(self):
         if self.running:
             self.cancel.set()
             self.status.set('중단 요청 · 현재 계산 정리 중')
 
+    # 함수 기능: 메인 스레드에서 큐 메시지를 읽어 표·그래프·상태 및 메인 창의 사용 가능 상태를 갱신한다.
     def _poll(self):
         self.poll_id = None
         if self.closed: return
@@ -183,6 +194,7 @@ class ComparisonWindow(tk.Toplevel):
         except queue.Empty: pass
         self.poll_id = self.after(50,self._poll)
 
+    # 함수 기능: 선택 지표의 실제 측정값을 선형 또는 로그 눈금으로 변환하여 축·눈금·알고리즘별 선과 범례를 그린다.
     def draw(self):
         c = self.canvas
         c.delete('all')
@@ -204,7 +216,9 @@ class ComparisonWindow(tk.Toplevel):
         xmin,xmax = min(ns),max(ns)
         left,right,top,bottom = 95,width-25,28,height-90
         bottom = max(top+40,bottom)
+        # 함수 기능: N을 그래프 가로 좌표로 변환하며 측정 N이 하나이면 가운데에 배치한다.
         def x(n): return (left+right)/2 if xmax==xmin else left+(n-xmin)/(xmax-xmin)*(right-left)
+        # 함수 기능: 선택 지표 값을 현재 눈금과 그래프 범위에 맞는 세로 좌표로 변환한다.
         def y(v): return bottom-(transform(v)-ymin)/(ymax-ymin)*(bottom-top)
         for i in range(5):
             value = ymin+(ymax-ymin)*i/4
@@ -230,6 +244,7 @@ class ComparisonWindow(tk.Toplevel):
             c.create_line(lx,ly,lx+18,ly,fill=color,width=3)
             c.create_text(lx+23,ly,text=label,anchor='w',font=('맑은 고딕',9))
 
+    # 함수 기능: 완료된 비교 결과 사전 목록을 헤더가 있는 UTF-8 BOM CSV로 저장한다.
     def export(self):
         if self.running or not self.rows: return
         path = filedialog.asksaveasfilename(parent=self,defaultextension='.csv',initialfile='algorithm_comparison.csv',filetypes=[('CSV','*.csv')])
@@ -241,6 +256,7 @@ class ComparisonWindow(tk.Toplevel):
                 writer.writerows(self.rows)
         except OSError as exc: messagebox.showerror('저장 실패',str(exc),parent=self)
 
+    # 함수 기능: 창 종료 상태를 표시하고 측정 취소와 큐 조회 예약 해제를 수행한다.
     def shutdown(self):
         self.closed = True
         self.cancel.set()
@@ -248,6 +264,7 @@ class ComparisonWindow(tk.Toplevel):
             self.after_cancel(self.poll_id)
             self.poll_id = None
 
+    # 함수 기능: 측정 중이면 중단 여부를 확인하고, 측정이 끝났으면 창을 닫고 메인 창의 참조와 버튼 상태를 정리한다.
     def close(self):
         if self.running:
             if messagebox.askyesno('측정 중','측정을 중단할까요? 정리 후 창을 닫을 수 있습니다.',parent=self): self.stop()

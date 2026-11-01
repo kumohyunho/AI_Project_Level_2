@@ -1,8 +1,11 @@
+# 파일 역할: 작은 창에서 통계와 조작 버튼을 세로 스크롤로 볼 수 있게 한다.
 """작은 창에서도 통계·결과 버튼이 잘리지 않도록 세로 스크롤 제공."""
 import tkinter as tk
 from tkinter import ttk
 
+# 클래스 역할: Canvas 안에 내용 프레임을 배치하고 해당 영역의 마우스 휠만 처리하는 스크롤 컨테이너이다.
 class ScrollFrame(ttk.Frame):
+    # 함수 기능: 스크롤바와 내용 프레임, 크기 동기화, 운영체제별 휠 입력 및 파괴 시 정리 콜백을 연결한다.
     def __init__(self,master,width=320):
         super().__init__(master,width=width)
         self.pack_propagate(False)
@@ -25,9 +28,10 @@ class ScrollFrame(ttk.Frame):
         }
         self.bind('<Destroy>', self._cleanup_wheel, add='+')
 
+    # 함수 기능: 포인터가 이 패널 위에 있을 때만 휠 입력을 스크롤 단위로 변환한다. 작은 입력은 누적하고 다른 패널은 움직이지 않는다.
     def _on_mousewheel(self, event):
-        # Toplevel binding receives wheel events from labels/buttons too.
-        # Route by the pointer location, so hidden pages and other panels stay still.
+        # 최상위 창 바인딩은 내부 라벨과 버튼에서 발생한 휠 이벤트도 받는다.
+        # 포인터 위치로 대상 패널을 구분하여 숨겨진 페이지나 다른 패널은 움직이지 않게 한다.
         target = self.winfo_containing(event.x_root, event.y_root)
         while target is not None and target is not self:
             target = getattr(target, 'master', None)
@@ -54,6 +58,7 @@ class ScrollFrame(ttk.Frame):
             self.canvas.yview_scroll(steps, 'units')
         return 'break'
 
+    # 함수 기능: 자신이 파괴될 때 최상위 창에 등록했던 휠 이벤트 바인딩을 해제한다.
     def _cleanup_wheel(self, event):
         if event.widget is not self:
             return

@@ -1,8 +1,11 @@
+# 파일 역할: 퀸 퍼즐 및 혼합 체스의 말·소유자·금지 칸·가중치·공격 범위를 표시한다.
 """확장 보드. 공격 칸은 집합으로 합친 뒤 칸당 한 번만 칠한다."""
 from .board import Board
 from ..game.chess import PIECES, attack_union, queen_hints
 
+# 클래스 역할: 공통 Board를 확장하여 게임 규칙과 플레이 전용 표시를 반영하는 보드이다.
 class PlayBoard(Board):
+    # 함수 기능: 게임·공격 경로·힌트 표시 상태와 칸 클릭 콜백을 준비한다.
     def __init__(self, master, on_click):
         self.game = None
         self.paths_visible = False
@@ -11,20 +14,24 @@ class PlayBoard(Board):
         super().__init__(master)
         self.bind('<Button-1>', self._click)
 
+    # 함수 기능: 현재 Canvas 크기에서 칸 너비와 보드의 왼쪽·위쪽 시작 좌표를 계산한다.
     def _geometry(self):
         size = max(80,min(self.winfo_width(),self.winfo_height())-56)
         return size/self.n, (self.winfo_width()-size)/2, (self.winfo_height()-size)/2
 
+    # 함수 기능: 마우스 좌표를 유효한 보드 좌표로 바꾸어 등록된 게임 클릭 콜백을 호출한다.
     def _click(self,event):
         if not self.game: return
         cell,left,top = self._geometry()
         row,col = int((event.y-top)//cell),int((event.x-left)//cell)
         if 0 <= row < self.n and 0 <= col < self.n: self.on_click(row,col)
 
+    # 함수 기능: 표시할 게임을 연결하고 모드와 보드 크기에 맞게 화면을 갱신한다.
     def set_game(self,game):
         self.game = game
         self.show(game.puzzle.n, None if game.puzzle.mode == 'mixed' else game.board)
 
+    # 함수 기능: 게임이 없으면 기본 보드를 그리고, 게임이 있으면 말·공격 범위·합법 위치·힌트·금지 칸·가중치를 함께 표시한다.
     def redraw(self):
         if not self.game:
             super().redraw()

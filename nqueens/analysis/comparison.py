@@ -1,3 +1,4 @@
+# 파일 역할: 동일 N·목표에서 탐색기를 반복 실행하고 성능 비교 결과를 집계한다.
 """같은 목표(모든 해 / 첫 해)로 실제 탐색을 반복 측정한다."""
 from statistics import median
 from time import perf_counter
@@ -5,6 +6,7 @@ from ..core.registry import ALGORITHMS, make_solver
 from ..core.min_conflicts import MinConflictsSolver
 
 
+# 함수 기능: 비교 조건을 검증하고 실행 순서를 회전해 반복 측정한 뒤 시간·탐색량 중앙값과 성공 횟수를 반환한다. 취소 시 None을 반환한다.
 def compare_n(modes,n,cancel,repeats=3,progress=None,scope='all'):
     modes = tuple(modes)
     if not modes or len(set(modes)) != len(modes) or any(m not in ALGORITHMS for m in modes):

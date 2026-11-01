@@ -1,3 +1,4 @@
+# 파일 역할: 명령줄에서 기본 탐색의 반복 측정과 큰 N 예측 결과를 재현한다.
 """GUI 없이 동일한 실험 재현: python -m tools.run_benchmark --max-n 9"""
 import argparse
 import csv
@@ -7,6 +8,7 @@ from pathlib import Path
 from nqueens.analysis.experiment import measure,predict
 
 
+# 함수 기능: 명령줄 옵션으로 N 범위·예측 대상·CSV 경로를 받아 측정하고 완료된 결과를 저장한 뒤 외삽 결과를 출력한다.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--max-n',type=int,choices=range(6,11),default=9)
