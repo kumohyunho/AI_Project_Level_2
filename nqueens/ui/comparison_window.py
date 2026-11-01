@@ -30,8 +30,11 @@ class ComparisonWindow(tk.Toplevel):
         self.messages = queue.Queue()
         self.poll_id = None
         self.title('알고리즘 성능 비교 · 실제 측정')
-        self.geometry('1240x920')
-        self.minsize(950,760)
+        # 화면 크기에 맞춰 초기 창을 제한한다.
+        width = min(1240, self.winfo_screenwidth()-80)
+        height = min(920, self.winfo_screenheight()-100)
+        self.geometry(f'{width}x{height}')
+        self.minsize(min(950,width),min(640,height))
         self.protocol('WM_DELETE_WINDOW',self.close)
         self._build()
         self._sync()
@@ -39,8 +42,15 @@ class ComparisonWindow(tk.Toplevel):
 
     # 함수 기능: 알고리즘·목표·N·반복 선택, 지표 전환, 그래프, 결과 표와 CSV 저장 UI를 구성한다.
     def _build(self):
-        banner(self, '알고리즘 성능 비교', '같은 조건에서 측정한 실행 시간과 탐색량을 비교하세요.')
-        top = ttk.Frame(self,padding=12)
+        # 결과 영역은 측정 시작까지 숨기고 같은 창 오른쪽에 펼친다.
+        self.panes = ttk.Panedwindow(self,orient='horizontal')
+        self.panes.pack(fill='both',expand=True)
+        self.main_panel = ttk.Frame(self.panes)
+        self.result_panel = ttk.Frame(self.panes)
+        self.panes.add(self.main_panel,weight=2)
+        self.table_visible = False
+        banner(self.main_panel, '알고리즘 성능 비교', '같은 조건에서 측정한 실행 시간과 탐색량을 비교하세요.')
+        top = ttk.Frame(self.main_panel,padding=12)
         top.pack(fill='x')
         ttk.Label(top,text='비교할 알고리즘 선택',font=('맑은 고딕',13,'bold')).pack(anchor='w')
         selection = ttk.Frame(top)
@@ -82,7 +92,20 @@ class ComparisonWindow(tk.Toplevel):
                   '이벤트 생성 비용은 포함합니다. 후보 수가 적어도 후보 집합 계산 비용 때문에 더 빠르다고 보장하지 않습니다.',wraplength=1050).pack(anchor='w',pady=4)
         self.status = tk.StringVar(value='측정을 시작하면 표와 그래프가 표시됩니다.')
         ttk.Label(top,textvariable=self.status).pack(anchor='w',pady=4)
-        controls = ttk.Frame(self,padding=(12,0))
+        # 그래프와 결과 표는 같은 창의 좌우 패널에서 동일한 측정값을 표시한다.
+        graph_frame = ttk.Frame(self.main_panel)
+        graph_frame.pack(fill='both',expand=True,padx=12,pady=(0,12))
+        result_header = ttk.Frame(self.result_panel,padding=10)
+        result_header.pack(fill='x')
+        ttk.Label(result_header,text='측정 결과 표',style='Section.TLabel').pack(side='left')
+        ttk.Button(result_header,text='접기',command=self.hide_table).pack(side='right')
+        ttk.Label(self.result_panel,textvariable=self.status,padding=(10,0),
+                  wraplength=360).pack(fill='x')
+        table_frame = ttk.Frame(self.result_panel,padding=10)
+        table_frame.pack(fill='both',expand=True)
+        self.table_button = ttk.Button(top,text='결과 표 펼치기',command=self.show_table)
+        self.table_button.pack(anchor='e')
+        controls = ttk.Frame(graph_frame,padding=(0,0))
         controls.pack(fill='x')
         self.metric = tk.StringVar(value='실행 시간 (초)')
         metric_input = ttk.Combobox(controls,textvariable=self.metric,values=list(METRICS),state='readonly',width=24)
@@ -91,24 +114,52 @@ class ComparisonWindow(tk.Toplevel):
         self.logarithmic = tk.BooleanVar(value=False)
         ttk.Checkbutton(controls,text='로그 눈금',variable=self.logarithmic,command=self.draw).pack(side='left',padx=12)
         ttk.Label(controls,text='첫 해 비교는 성공 횟수도 확인하세요. 한도 미발견 시간도 포함합니다.').pack(side='left')
-        self.canvas = tk.Canvas(self,background='white',highlightthickness=0,height=290)
+        self.canvas = tk.Canvas(graph_frame,background='white',highlightthickness=0,height=290)
         self.canvas.pack(fill='both',expand=True,padx=12,pady=8)
         self.canvas.bind('<Configure>',lambda _e:self.draw())
-        table_frame = ttk.Frame(self,padding=(12,0))
-        table_frame.pack(fill='x')
+        table_frame.rowconfigure(0,weight=1)
+        table_frame.columnconfigure(0,weight=1)
         keys = ('n','name','count','success','seconds','range','attempts','placements','domains')
         self.table = ttk.Treeview(table_frame,columns=keys,show='headings',height=6)
         headers = ['N','알고리즘','해 중앙값','성공/반복','중앙값(초)','최소~최대(초)','후보 확인','종류별 배치/이동','후보집합 계산']
         widths = [35,155,70,75,90,120,80,165,90]
         for key,label,width in zip(keys,headers,widths):
             self.table.heading(key,text=label)
-            self.table.column(key,width=width,anchor='center',minwidth=35)
+            self.table.column(key,width=width,anchor='center',minwidth=width,stretch=False)
         scrollbar = ttk.Scrollbar(table_frame,orient='vertical',command=self.table.yview)
-        self.table.configure(yscrollcommand=scrollbar.set)
-        self.table.pack(side='left',fill='x',expand=True)
-        scrollbar.pack(side='right',fill='y')
-        ttk.Label(self,text='시간·성공 횟수를 함께 비교하세요. 유효 배치는 안전한 퀸 추가, 초기 배치는 충돌을 허용한 무작위 배치, 이동은 최소 충돌 열 선택 횟수입니다.\n'
-                  '중단하면 선택 알고리즘 모두의 반복 측정이 끝난 N까지만 유지합니다. 해당 없는 통계는 —로 표시하며 그래프에서 제외합니다. 수치는 반복 중앙값입니다. 최소 충돌은 반복별 다른 고정 시드를 사용합니다.',wraplength=1060).pack(anchor='w',padx=14,pady=10)
+        # 열 너비를 유지하고 좁은 창에서는 가로 스크롤로 나머지 열을 확인한다.
+        horizontal = ttk.Scrollbar(table_frame,orient='horizontal',command=self.table.xview)
+        self.table.configure(yscrollcommand=scrollbar.set,xscrollcommand=horizontal.set)
+        self.table.grid(row=0,column=0,sticky='nsew')
+        scrollbar.grid(row=0,column=1,sticky='ns')
+        horizontal.grid(row=1,column=0,sticky='ew')
+        note = ttk.Label(table_frame,text='시간·성공 횟수를 함께 비교하세요. 유효 배치는 안전한 퀸 추가, 초기 배치는 충돌을 허용한 무작위 배치, 이동은 최소 충돌 열 선택 횟수입니다.\n'
+                  '중단하면 선택 알고리즘 모두의 반복 측정이 끝난 N까지만 유지합니다. 해당 없는 통계는 —로 표시하며 그래프에서 제외합니다. 수치는 반복 중앙값입니다. 최소 충돌은 반복별 다른 고정 시드를 사용합니다.',wraplength=600)
+        note.grid(row=2,column=0,columnspan=2,sticky='ew',pady=(8,0))
+        table_frame.bind('<Configure>',lambda event:note.configure(wraplength=max(240,event.width-24)))
+
+    # 함수 기능: 같은 창 오른쪽에 결과 패널을 추가하고 화면 범위 내에서 창을 넓힌다.
+    def show_table(self):
+        if self.closed or self.table_visible:
+            return
+        self.table_visible = True
+        self.panes.add(self.result_panel,weight=1)
+        self.table_button.configure(state='disabled')
+        self.update_idletasks()
+        width = min(self.winfo_screenwidth()-60,max(self.winfo_width(),1500))
+        height = self.winfo_height()
+        x = max(0,min(self.winfo_x(),self.winfo_screenwidth()-width-30))
+        y = max(0,self.winfo_y())
+        self.geometry(f'{width}x{height}+{x}+{y}')
+        self.update_idletasks()
+        self.panes.sashpos(0,int(self.panes.winfo_width()*0.66))
+
+    # 함수 기능: 측정값을 보존한 채 오른쪽 표만 접는다.
+    def hide_table(self):
+        if self.table_visible:
+            self.panes.forget(self.result_panel)
+            self.table_visible = False
+            self.table_button.configure(state='normal')
 
     # 함수 기능: 측정 상태와 목표에 따라 입력·실행·중단·저장 및 최소 충돌 선택 가능 여부를 갱신한다.
     def _sync(self):
@@ -147,6 +198,7 @@ class ComparisonWindow(tk.Toplevel):
         self.cancel.clear()
         self.running = True
         self.status.set('측정 준비 중')
+        self.show_table()
         self._sync()
         self.host._sync()
         self.draw()
