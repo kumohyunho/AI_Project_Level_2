@@ -1,6 +1,7 @@
 # 파일 역할: 발견 해를 대칭 그룹으로 분류하여 열람하고 CSV로 저장한다.
 """발견한 해의 대칭 그룹을 독립된 보드에서 열람한다."""
 import csv
+from .csv_files import open_numbered_csv
 import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 from .board import Board
@@ -86,10 +87,11 @@ class SymmetryWindow(tk.Toplevel):
     # 함수 기능: 그룹 번호·구성원 번호·발견 그룹 크기·전체 대칭 수·1기반 열 좌표를 CSV로 저장한다.
     def export(self):
         if not self.keys:return
-        path=filedialog.asksaveasfilename(parent=self,defaultextension='.csv',initialfile='symmetry_groups.csv',filetypes=[('CSV','*.csv')])
+        path=filedialog.asksaveasfilename(parent=self,defaultextension='.csv',confirmoverwrite=False,initialfile='symmetry_groups.csv',filetypes=[('CSV','*.csv')])
         if not path:return
         try:
-            with open(path,'w',newline='',encoding='utf-8-sig') as f:
+            with open_numbered_csv(path) as f:
+                path = f.name
                 w=csv.writer(f);w.writerow(['group','member','found_group_size','full_orbit_size','columns_1based'])
                 for i,key in enumerate(self.keys,1):
                     for j,b in enumerate(self.groups[key],1):w.writerow([i,j,len(self.groups[key]),len(transforms(key)),' '.join(str(c+1) for c in b)])

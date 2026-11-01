@@ -3,6 +3,7 @@
 from collections import deque
 from .learning import Replay, SideBySide, SuccessAnalysis, conflicts
 import csv
+from .csv_files import open_numbered_csv
 import queue
 import threading
 import tkinter as tk
@@ -573,12 +574,13 @@ class App(tk.Tk):
 
     # 함수 기능: 저장 경로를 선택받아 UTF-8 BOM CSV에 헤더와 행들을 쓰고 성공 또는 파일 오류를 안내한다.
     def _save_csv(self, name, header, rows):
-        path = filedialog.asksaveasfilename(parent=self, defaultextension='.csv',
+        path = filedialog.asksaveasfilename(parent=self, defaultextension='.csv',confirmoverwrite=False,
                     initialfile=name, filetypes=[('CSV 파일', '*.csv')])
         if not path:
             return
         try:
-            with open(path, 'w', newline='', encoding='utf-8-sig') as file:
+            with open_numbered_csv(path) as file:
+                path = file.name
                 writer = csv.writer(file)
                 writer.writerow(header)
                 writer.writerows(rows)

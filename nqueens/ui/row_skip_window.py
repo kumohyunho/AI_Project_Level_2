@@ -1,5 +1,6 @@
 """별도 알고리즘 창: 클릭으로 초기 퀸을 지정하고 점유 행을 건너뛴다."""
 import csv
+from .csv_files import open_numbered_csv
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from time import perf_counter
@@ -224,10 +225,11 @@ class RowSkipWindow(tk.Toplevel):
     def export(self):
         if not self.session or not self.session.solutions or self.session.state == 'running': return
         state = 'complete' if self.session.state == 'completed' else 'partial'
-        path = filedialog.asksaveasfilename(parent=self,defaultextension='.csv',initialfile=f'row_skip_N{self.n}_{state}.csv',filetypes=[('CSV','*.csv')])
+        path = filedialog.asksaveasfilename(parent=self,defaultextension='.csv',confirmoverwrite=False,initialfile=f'row_skip_N{self.n}_{state}.csv',filetypes=[('CSV','*.csv')])
         if not path: return
         try:
-            with open(path,'w',newline='',encoding='utf-8-sig') as f:
+            with open_numbered_csv(path) as f:
+                path = f.name
                 writer = csv.writer(f)
                 writer.writerow(['status','initial_columns_1based_0empty','solution_index']+[f'row_{r+1}_column' for r in range(self.n)])
                 for i,s in enumerate(self.session.solutions):

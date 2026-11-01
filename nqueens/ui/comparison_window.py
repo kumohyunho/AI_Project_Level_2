@@ -1,6 +1,7 @@
 # 파일 역할: 성능 비교 조건을 입력받고 작업 스레드의 측정 결과를 표와 그래프로 표시한다.
 """실측 성능 표와 Tk Canvas 그래프. 작업 스레드는 Tk 위젯을 호출하지 않는다."""
 import csv
+from .csv_files import open_numbered_csv
 import math
 import queue
 import threading
@@ -299,13 +300,15 @@ class ComparisonWindow(tk.Toplevel):
     # 함수 기능: 완료된 비교 결과 사전 목록을 헤더가 있는 UTF-8 BOM CSV로 저장한다.
     def export(self):
         if self.running or not self.rows: return
-        path = filedialog.asksaveasfilename(parent=self,defaultextension='.csv',initialfile='algorithm_comparison.csv',filetypes=[('CSV','*.csv')])
+        path = filedialog.asksaveasfilename(parent=self,defaultextension='.csv',confirmoverwrite=False,initialfile='algorithm_comparison.csv',filetypes=[('CSV','*.csv')])
         if not path: return
         try:
-            with open(path,'w',newline='',encoding='utf-8-sig') as f:
+            with open_numbered_csv(path) as f:
+                path = f.name
                 writer = csv.DictWriter(f,fieldnames=list(self.rows[0]))
                 writer.writeheader()
                 writer.writerows(self.rows)
+            messagebox.showinfo('저장 완료',f'저장했습니다.\n{path}',parent=self)
         except OSError as exc: messagebox.showerror('저장 실패',str(exc),parent=self)
 
     # 함수 기능: 창 종료 상태를 표시하고 측정 취소와 큐 조회 예약 해제를 수행한다.
