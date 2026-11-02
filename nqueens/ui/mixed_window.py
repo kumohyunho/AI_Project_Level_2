@@ -5,7 +5,9 @@ from .play import PlayPanel
 from .theme import banner
 
 
+# 클래스 역할: 혼합 체스 전용 PlayPanel을 담는 별도 창이다. 현재 통합 화면과 별개인 예전 창 구현이다.
 class MixedWindow(tk.Toplevel):
+    # 함수 기능: 혼합 전용 패널을 만들고 F5 새 게임·Escape 중단 및 닫기 이벤트를 연결한다.
     def __init__(self, host):
         super().__init__(host)
         self.host = host
@@ -20,6 +22,7 @@ class MixedWindow(tk.Toplevel):
         self.bind('<F5>', lambda _event: self.panel.new_game())
         self.bind('<Escape>', lambda _event: self.panel.stop())
 
+    # 함수 기능: 진행 중인 게임 종료를 확인한 뒤 패널을 정리하고 부모의 창 참조를 비운다.
     def close(self):
         if self.panel.busy() and not messagebox.askyesno(
                 '혼합 체스말 닫기',

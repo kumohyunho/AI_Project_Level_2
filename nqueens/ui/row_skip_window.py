@@ -8,7 +8,9 @@ from .board import Board
 from ..core.session import SearchSession
 from ..core.selection import closest_solution
 
+# 클래스 역할: 초기 퀸을 편집하고 탐색·정답 열람·CSV 저장을 제공하는 별도 창이다.
 class RowSkipWindow(tk.Toplevel):
+    # 함수 기능: 보드와 초기 배치, 탐색 상태를 준비하고 입력·탐색·결과 버튼을 연결한다.
     def __init__(self, host):
         super().__init__(host)
         self.host = host
@@ -68,9 +70,11 @@ class RowSkipWindow(tk.Toplevel):
         self.board.show(self.n,self.initial)
         self.sync()
 
+    # 함수 기능: 탐색 세션이 실행 중이거나 일시정지 상태인지 반환한다.
     def busy(self):
         return bool(self.session and self.session.state in ('running','paused'))
 
+    # 함수 기능: 세션 상태에 따라 버튼 활성화와 고정 퀸·해 개수·탐색 통계를 갱신한다.
     def sync(self):
         busy = self.busy()
         self.start_button.configure(state='disabled' if busy else 'normal')
@@ -87,15 +91,18 @@ class RowSkipWindow(tk.Toplevel):
         else:
             self.stats.set('탐색 전 · 충돌 검사는 시작할 때 수행합니다.')
 
+    # 함수 기능: 예약된 다음 탐색 콜백을 취소하고 예약 식별자를 비운다.
     def _cancel(self):
         if self.timer is not None:
             self.after_cancel(self.timer)
             self.timer = None
 
+    # 함수 기능: 예약 실행을 취소하고 현재 탐색 세션을 중단한다.
     def shutdown(self):
         self._cancel()
         if self.session: self.session.stop()
 
+    # 함수 기능: 진행 중이면 확인 후 탐색을 종료하고 선택한 N의 빈 초기 보드를 만든다.
     def reset(self):
         if self.busy() and not messagebox.askyesno('초기화','진행 중 탐색을 종료하고 지울까요?',parent=self): return
         self.shutdown()
@@ -107,6 +114,7 @@ class RowSkipWindow(tk.Toplevel):
         self.sync()
         self.host._sync()
 
+    # 함수 기능: 중단된 플레이 보드의 퀸 위치와 크기를 가져온다. 금지 칸과 점수 조건은 가져오지 않는다.
     def import_board(self):
         game = self.host.play.game
         if not game:
@@ -126,6 +134,7 @@ class RowSkipWindow(tk.Toplevel):
         self.sync()
         self.host._sync()
 
+    # 함수 기능: 탐색 시작 전에 클릭 좌표를 칸으로 바꾸어 해당 행의 퀸을 추가·삭제·이동한다.
     def click(self,event):
         if self.session is not None: return
         size = max(80,min(self.board.winfo_width(),self.board.winfo_height())-56)
@@ -137,6 +146,7 @@ class RowSkipWindow(tk.Toplevel):
             self.board.show(self.n,self.initial)
             self.sync()
 
+    # 함수 기능: 다른 작업과 보드 크기를 확인하고 SearchSession을 생성해 탐색 콜백을 예약한다.
     def start(self):
         if self.busy(): return
         if self.host.busy() or self.host.play.busy() or self.host.experiment_running:
@@ -156,12 +166,14 @@ class RowSkipWindow(tk.Toplevel):
         self.host._sync()
         self.timer = self.after(1,self.tick)
 
+    # 함수 기능: 탐색 이벤트의 보드를 그린 뒤 이벤트 종류와 행·열을 상태 문구로 표시한다.
     def display(self,event):
         if event.kind == 'done': return
         self.board.show(self.n,event.board,event)
         names = {'try':'배치 시도','reject':'충돌 → 가지치기','place':'배치','remove':'제거 → 백트래킹','solution':'조건부 해 발견','skip':'기존 퀸 있음 → 이 행 건너뛰기'}
         self.status.set(names[event.kind]+(f' · {event.row+1}행 {event.col+1}열' if event.row >= 0 else ''))
 
+    # 함수 기능: 세션을 진행하고 빠른 모드에서는 약 8ms 단위로 묶어 처리한 뒤 완료 또는 다음 실행을 예약한다.
     def tick(self):
         self.timer = None
         if not self.session or self.session.state != 'running': return
@@ -175,6 +187,7 @@ class RowSkipWindow(tk.Toplevel):
             self.sync()
             self.timer = self.after(1 if self.fast.get() else 180,self.tick)
 
+    # 함수 기능: 실행 중이면 세션과 예약을 멈추고, 일시정지 중이면 재개하여 다음 실행을 예약한다.
     def pause(self):
         if not self.busy(): return
         if self.session.state == 'running':
@@ -186,17 +199,20 @@ class RowSkipWindow(tk.Toplevel):
             self.timer = self.after(1,self.tick)
         self.sync()
 
+    # 함수 기능: 일시정지된 세션을 한 이벤트만 진행해 표시하고 완료 여부를 반영한다.
     def step(self):
         if not self.session or self.session.state != 'paused': return
         self.display(self.session.advance(single=True))
         if self.session.state == 'completed': self.finish()
         else: self.sync()
 
+    # 함수 기능: 진행 중인 세션과 예약을 중단한 뒤 현재까지의 결과를 표시한다.
     def stop(self):
         if not self.busy(): return
         self.shutdown()
         self.finish()
 
+    # 함수 기능: 현재 화면 배치와 가장 유사한 발견 해를 고르거나 완료·중단에 맞는 결과 문구를 표시한다.
     def finish(self):
         full = self.session.state == 'completed'
         if self.session.solutions:
@@ -212,16 +228,19 @@ class RowSkipWindow(tk.Toplevel):
         self.sync()
         self.host._sync()
 
+    # 함수 기능: 선택한 해를 체스판에 그리고 전체 또는 부분 결과와 해 번호를 표시한다.
     def show_solution(self):
         self.board.show(self.n,self.session.solutions[self.index])
         label = '전체 조건부 해' if self.session.state == 'completed' else '부분 결과'
         self.status.set(f'{label} · {self.index+1}/{len(self.session.solutions)}번 해 · 초기 퀸 모두 유지')
 
+    # 함수 기능: 발견 해 목록의 인덱스를 순환 이동하고 선택한 해를 표시한다.
     def navigate(self,delta):
         if self.session and self.session.solutions and self.session.state != 'running':
             self.index = (self.index+delta)%len(self.session.solutions)
             self.show_solution()
 
+    # 함수 기능: 저장 경로를 선택받아 번호가 붙는 CSV에 상태·초기 배치·발견 해를 기록한다.
     def export(self):
         if not self.session or not self.session.solutions or self.session.state == 'running': return
         state = 'complete' if self.session.state == 'completed' else 'partial'
@@ -236,6 +255,7 @@ class RowSkipWindow(tk.Toplevel):
                     writer.writerow([state,' '.join(str(c+1) for c in self.initial),i+1,*[c+1 for c in s]])
         except OSError as exc: messagebox.showerror('저장 실패',str(exc),parent=self)
 
+    # 함수 기능: 탐색 중이면 종료를 확인한 뒤 세션을 정리하고 창을 닫아 부모의 참조와 버튼을 갱신한다.
     def close(self):
         if self.busy() and not messagebox.askyesno('닫기','진행 중 탐색을 종료하고 창을 닫을까요?',parent=self): return
         self.shutdown()

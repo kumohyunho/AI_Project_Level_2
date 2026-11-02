@@ -1,5 +1,5 @@
 # 파일 역할: 기본 DFS 백트래킹과 공통 탐색 이벤트, 입력 및 정답 검증을 정의한다.
-"""기존 알고리즘: 행 우선으로 모든 칸을 순서대로 확인하는 DFS 백트래킹."""
+"""기본 알고리즘: 행 우선으로 모든 칸을 순서대로 확인하는 DFS 백트래킹."""
 from dataclasses import dataclass
 from collections.abc import Iterator
 

@@ -147,7 +147,7 @@ class App(tk.Tk):
     # 함수 기능: 알고리즘·N·속도 입력, 탐색 제어, 보드, 통계와 해 열람·저장 위젯을 배치한다.
     def _search_ui(self):
         self.algorithm = tk.StringVar(value='standard')
-        self.algorithm_title = tk.StringVar(value='알고리즘 선택 · 기존 ▾')
+        self.algorithm_title = tk.StringVar(value='알고리즘 선택 · 기본 ▾')
         controls = ttk.Frame(self.search_tab, padding=(2, 8))
         controls.pack(fill='x')
         self.algorithm_select = ttk.Button(controls, textvariable=self.algorithm_title,
@@ -179,7 +179,7 @@ class App(tk.Tk):
         self.stop_button.pack(side='left', padx=5)
         self.reset_button = ttk.Button(buttons, text='초기화', command=self.reset)
         self.reset_button.pack(side='left')
-        self.algorithm_help = tk.StringVar(value='기존 알고리즘: 퀸이 있는 행도 남은 칸을 하나씩 확인합니다. 초기 퀸은 고정합니다. (클릭: 배치·삭제 / 같은 행 다른 칸: 이동)')
+        self.algorithm_help = tk.StringVar(value='기본 알고리즘: 퀸이 있는 행도 남은 칸을 하나씩 확인합니다. 초기 퀸은 고정합니다. (클릭: 배치·삭제 / 같은 행 다른 칸: 이동)')
         ttk.Label(self.search_tab, textvariable=self.algorithm_help, wraplength=1150, style='Muted.TLabel').pack(anchor='w', pady=(0, 5))
         body = ttk.Frame(self.search_tab)
         body.pack(fill='both', expand=True)
@@ -278,7 +278,7 @@ class App(tk.Tk):
     def _algorithm_changed(self):
         if self.busy(): return
         descriptions = {
-            'standard': '기존 알고리즘: 퀸이 있는 행도 남은 칸을 하나씩 확인합니다. 초기 퀸은 고정합니다.',
+            'standard': '기본 알고리즘: 퀸이 있는 행도 남은 칸을 하나씩 확인합니다. 초기 퀸은 고정합니다.',
             'row_skip': '행 생략 알고리즘: 퀸이 있는 행의 남은 칸을 생략합니다. (하늘색: 행 생략)',
             'row_column_skip': '행열 생략: 점유 행 생략 + 사용 중인 열 제외. 남은 후보의 대각선을 검사합니다.',
             'diagonal_skip': '행·열·대각선 생략: 공격받는 칸을 후보에서 제외하고 안전한 칸만 배치합니다.',

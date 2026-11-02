@@ -9,7 +9,7 @@ from .mrv import MRVSolver
 from .bitmask import BitmaskSolver
 
 ALGORITHMS = {
-    'standard': ('기존', Solver),
+    'standard': ('기본', Solver),
     'row_skip': ('행 생략', RowSkipSolver),
     'row_column_skip': ('행·열 생략', RowColumnSkipSolver),
     'diagonal_skip': ('행·열·대각선 생략', DiagonalSkipSolver),
